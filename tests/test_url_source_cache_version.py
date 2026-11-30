@@ -64,6 +64,12 @@ def test_a_version_1_entry_is_stale():
     assert ReferenceFetcher._is_stale_cache_entry(_entry(f"url:{URL}", "url", url_version=1))
 
 
+def test_a_version_2_entry_is_stale():
+    """Version 2 cached XML with its tags; version 3 caches its text (#179)."""
+    assert URL_SOURCE_CACHE_VERSION >= 3
+    assert ReferenceFetcher._is_stale_cache_entry(_entry(f"url:{URL}", "url", url_version=2))
+
+
 def test_a_newer_stamp_is_not_stale():
     entry = _entry(f"url:{URL}", "url", url_version=URL_SOURCE_CACHE_VERSION + 1)
     assert not ReferenceFetcher._is_stale_cache_entry(entry)

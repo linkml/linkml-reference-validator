@@ -164,8 +164,10 @@ ABSENT_CONTENT_CACHE_VERSION = 1
 #: served as they are forever. Stamped from ``reference.metadata``, like the
 #: HTML stamp, and only on a fresh URLSource fetch. Version 2: HTML is cached as
 #: readable text rather than markup, so a quote through a link or bold text
-#: matches (#102).
-URL_SOURCE_CACHE_VERSION = 2
+#: matches (#102). Version 3: XML is cached as text, read by XMLExtractor
+#: when it is a JATS article and flattened otherwise, rather than with its
+#: tags, so a quote across an inline tag such as eCFR's ``<I>`` matches (#179).
+URL_SOURCE_CACHE_VERSION = 3
 
 #: Version what FileSource writes for an SVG or drawio figure, scoped to
 #: ``file:`` entries whose path ends in ``.svg`` or ``.drawio`` (a drawio file

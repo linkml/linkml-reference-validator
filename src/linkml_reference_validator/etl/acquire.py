@@ -84,9 +84,9 @@ def sniff_format(data: bytes) -> Optional[str]:
     # <!DOCTYPE svg ...> with no XML declaration.
     prolog = head.removeprefix(b"\xef\xbb\xbf")
     prolog_starts = (b"<svg", b"<?xml", b"<!--", b"<!doctype svg")
-    if prolog.startswith(prolog_starts) and _root_element(data) in (b"svg", b"svg:svg"):
+    if prolog.startswith(prolog_starts) and root_element(data) in (b"svg", b"svg:svg"):
         return "svg"
-    if prolog.startswith((b"<mxfile", b"<mxgraphmodel", b"<?xml", b"<!--")) and _root_element(
+    if prolog.startswith((b"<mxfile", b"<mxgraphmodel", b"<?xml", b"<!--")) and root_element(
         data
     ) in (b"mxfile", b"mxgraphmodel"):
         return "drawio"
@@ -95,7 +95,7 @@ def sniff_format(data: bytes) -> Optional[str]:
     return None
 
 
-def _root_element(data: bytes) -> Optional[bytes]:
+def root_element(data: bytes) -> Optional[bytes]:
     """Name the root element of an XML payload from its first 64 KB, lowercased.
 
     The window is wide because exporters put licence comments and doctypes
@@ -104,11 +104,11 @@ def _root_element(data: bytes) -> Optional[bytes]:
     start is read as the root; the root is then unknown.
 
     Examples:
-        >>> _root_element(b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "b">]><svg/>')
+        >>> root_element(b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "b">]><svg/>')
         b'svg'
-        >>> _root_element(b"<!-- <svg> in a comment --><article/>")
+        >>> root_element(b"<!-- <svg> in a comment --><article/>")
         b'article'
-        >>> _root_element(b"<!-- cut off by the window <svg>") is None
+        >>> root_element(b"<!-- cut off by the window <svg>") is None
         True
     """
     head = data[:SNIFF_WINDOW]

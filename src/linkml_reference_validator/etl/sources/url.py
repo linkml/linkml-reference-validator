@@ -19,8 +19,9 @@ import requests
 
 from linkml_reference_validator.models import ReferenceContent, ReferenceValidationConfig
 from linkml_reference_validator.etl.sources.base import ReferenceSource, ReferenceSourceRegistry
-from linkml_reference_validator.etl.acquire import ContentAcquirer, sniff_format
+from linkml_reference_validator.etl.acquire import ContentAcquirer, root_element, sniff_format
 from linkml_reference_validator.etl.extract.html import html_to_text
+from linkml_reference_validator.etl.extract.xml import XMLExtractor, xml_to_text
 from linkml_reference_validator.etl.extract.pdf import PDFExtractor, UnreadablePDFError
 from linkml_reference_validator.etl.rules import (
     LANDING_PAGE_RULES,
@@ -28,6 +29,11 @@ from linkml_reference_validator.etl.rules import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: Root elements (local names) of the JATS documents :class:`XMLExtractor`
+#: reads: one article, or PMC's article set. Other XML is flattened whole, even when it
+#: has ``<body>`` and ``<p>`` (DITA, TEI), so none of its text is narrowed away.
+JATS_ROOTS = (b"article", b"pmc-articleset")
 
 _META_TAG = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
 # Attribute names follow whitespace. A \b boundary would also match inside
@@ -41,10 +47,13 @@ _TITLE_TAG = re.compile(r"<title[^>]*>([^<]+)</title>", re.IGNORECASE)
 class URLSource(ReferenceSource):
     """Fetch reference content from web URLs.
 
-    Fetches HTML and plain text content. HTML is flattened to readable text
-    (see :func:`html_to_text`), so page scripts and attributes do not reach the
-    cache and a quote can run through a link or bold text. Plain text and XML
-    are stored as fetched. Content is cached to disk like other sources.
+    Fetches HTML, XML and plain text content. HTML is flattened to readable
+    text (see :func:`html_to_text`), so page scripts and attributes do not
+    reach the cache and a quote can run through a link or bold text. XML is
+    read by :class:`XMLExtractor` when it is a JATS article, and otherwise
+    flattened the same way (see :func:`xml_to_text`), so a quote can run across
+    an inline tag (#179). Plain text, SVG, and XML that does not parse are
+    stored as fetched. Content is cached to disk like other sources.
 
     Examples:
         >>> source = URLSource()
@@ -127,8 +136,16 @@ class URLSource(ReferenceSource):
             return None
         # Before flattening: citation_title lives in a <meta> attribute.
         title = self._extract_title(content, url)
-        if "html" in content_type_header or self._looks_like_html(data):
+        markup = self._markup_format(data, content_type_header)
+        if markup == "html":
             content = html_to_text(content)
+        elif markup == "xml":
+            # JATS first, so an article reads as it does from other sources;
+            # any other XML (eCFR, feeds, records) is flattened whole. Bytes,
+            # not the decoded text, so an encoding declaration is honoured.
+            # XML that is not well formed is kept as fetched.
+            article = XMLExtractor().extract(data) if self._is_jats(data) else None
+            content = article or xml_to_text(data) or content
 
         return ReferenceContent(
             reference_id=f"url:{url}",
@@ -225,6 +242,62 @@ class URLSource(ReferenceSource):
         """
         match = _TITLE_TAG.search(content)
         return match is not None and is_bot_challenge_title(match.group(1))
+
+    @staticmethod
+    def _is_jats(data: bytes) -> bool:
+        """Report whether an XML body's root is a JATS article, with or without a prefix.
+
+        Examples:
+            >>> URLSource._is_jats(b'<?xml version="1.0"?><article/>')
+            True
+            >>> URLSource._is_jats(b'<j:article xmlns:j="urn:jats"/>')
+            True
+            >>> URLSource._is_jats(b"<topic><body/></topic>")
+            False
+        """
+        root = root_element(data)
+        return root is not None and root.rpartition(b":")[2] in JATS_ROOTS
+
+    @classmethod
+    def _markup_format(cls, data: bytes, content_type: str) -> Optional[str]:
+        """Say whether a body is to be flattened as ``"html"`` or ``"xml"``, or neither.
+
+        HTML wins: an XHTML page is HTML whether it is served as
+        ``application/xhtml+xml`` or as ``text/xml``. XML is recognised by a
+        media type whose subtype is ``xml`` or ends in ``+xml``, or by an XML
+        declaration. A zipped Office document's type merely contains ``xml``
+        (``...openxmlformats...``) and is not XML. SVG and drawio are left
+        alone, as they were before XML was flattened.
+
+        Examples:
+            >>> URLSource._markup_format(b"<html><p>x</p></html>", "text/html")
+            'html'
+            >>> URLSource._markup_format(b'<?xml version="1.0"?><html/>', "text/xml")
+            'html'
+            >>> URLSource._markup_format(b"<DIV8><P>x</P></DIV8>", "text/xml")
+            'xml'
+            >>> URLSource._markup_format(b'\\xef\\xbb\\xbf<?xml version="1.0"?><r/>', "text/plain")
+            'xml'
+            >>> URLSource._markup_format(b"<svg/>", "image/svg+xml") is None
+            True
+            >>> URLSource._markup_format(b"<feed/>", "application/atom+xml; charset=utf-8")
+            'xml'
+            >>> URLSource._markup_format(b"PK\\x03\\x04",
+            ...     "application/vnd.openxmlformats-officedocument.wordprocessingml.document") is None
+            True
+            >>> URLSource._markup_format(b"plain words", "text/plain") is None
+            True
+        """
+        if "html" in content_type or cls._looks_like_html(data):
+            return "html"
+        head = data[:8192].removeprefix(b"\xef\xbb\xbf").lstrip()
+        sniffed = sniff_format(head)
+        if "svg" in content_type or sniffed in ("svg", "drawio"):
+            return None
+        subtype = content_type.split(";", 1)[0].strip().rpartition("/")[2]
+        if subtype == "xml" or subtype.endswith("+xml") or sniffed == "xml":
+            return "html" if root_element(data) == b"html" else "xml"
+        return None
 
     @staticmethod
     def _looks_like_html(data: bytes) -> bool:

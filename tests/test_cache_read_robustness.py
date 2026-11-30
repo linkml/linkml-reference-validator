@@ -13,6 +13,10 @@ Two read-path failures:
   (#136). The marker is now always written. The reader takes only the exact
   marker that ends the header the writer emits. A file with no such header is
   returned whole.
+
+Under ``trust_cached_entries`` the cache is committed, reviewed evidence, so a
+damaged header is not replaced: ``fetch()`` raises ``DamagedCacheEntryError``
+without contacting the source or touching the file.
 """
 
 import logging
@@ -22,6 +26,7 @@ import pytest
 
 from linkml_reference_validator.etl.reference_fetcher import (
     EXTRACTOR_CACHE_VERSION,
+    DamagedCacheEntryError,
     ReferenceFetcher,
 )
 from linkml_reference_validator.models import ReferenceContent, ReferenceValidationConfig
@@ -82,6 +87,56 @@ def test_fetch_replaces_a_damaged_cache_header(fetcher, header):
     text = path.read_text(encoding="utf-8")
     assert FRESH_TEXT in text
     assert "Old body." not in text
+
+
+#: A header opened but never closed: no closing ``---`` delimiter.
+UNCLOSED_HEADER = "---\nreference_id: PMID:1\ntitle: A paper\n"
+
+
+@pytest.mark.parametrize(
+    "header",
+    [*BAD_HEADERS.values(), UNCLOSED_HEADER],
+    ids=[*BAD_HEADERS.keys(), "unclosed"],
+)
+def test_a_trusted_damaged_header_raises_without_fetching(tmp_path, header):
+    """A trusted cache is never silently re-fetched: the damage is reported, the file kept."""
+    fetcher = ReferenceFetcher(
+        ReferenceValidationConfig(cache_dir=tmp_path, trust_cached_entries=True)
+    )
+    path = fetcher.get_cache_path("PMID:1")
+    path.write_text(header, encoding="utf-8")
+
+    class _Source:
+        def fetch(self, identifier, config):
+            pytest.fail("a trusted cache entry must not be re-fetched")
+
+    with patch(
+        "linkml_reference_validator.etl.reference_fetcher.ReferenceSourceRegistry.get_source",
+        return_value=_Source,
+    ):
+        with pytest.raises(DamagedCacheEntryError, match="PMID:1"):
+            fetcher.fetch("PMID:1")
+    assert path.read_text(encoding="utf-8") == header
+
+
+def test_a_trusted_damaged_header_reports_the_yaml_error(tmp_path):
+    """The parser's own message says what is wrong with the header."""
+    fetcher = ReferenceFetcher(
+        ReferenceValidationConfig(cache_dir=tmp_path, trust_cached_entries=True)
+    )
+    fetcher.get_cache_path("PMID:1").write_text(
+        "---\ntitle: 'unfinished\n---\nBody\n", encoding="utf-8"
+    )
+    with pytest.raises(DamagedCacheEntryError, match="quoted scalar"):
+        fetcher.fetch("PMID:1")
+
+
+def test_a_trusted_missing_entry_is_still_fetched(tmp_path):
+    """Trust protects entries that exist; an absent one is fetched and cached as before."""
+    fetcher = ReferenceFetcher(
+        ReferenceValidationConfig(cache_dir=tmp_path, trust_cached_entries=True)
+    )
+    assert _fetch_with_stub(fetcher).content == FRESH_TEXT
 
 
 @pytest.mark.parametrize("header", BAD_HEADERS.values(), ids=BAD_HEADERS.keys())

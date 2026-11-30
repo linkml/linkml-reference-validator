@@ -359,6 +359,51 @@ def _load_frontmatter_mapping(header: str) -> Optional[dict]:
     return metadata if isinstance(metadata, dict) else None
 
 
+class DamagedCacheEntryError(ValueError):
+    """A trusted cache entry exists but its header cannot be read.
+
+    Raised by :meth:`ReferenceFetcher.fetch` under ``trust_cached_entries``,
+    where a damaged entry must be repaired deliberately rather than silently
+    replaced by a fresh fetch.
+    """
+
+
+def _damaged_header_problem(content_text: str) -> Optional[str]:
+    """Why a Markdown cache file's header cannot be read, or None if it can.
+
+    Text without a leading ``---`` is the legacy format and has no header to
+    damage.
+
+    Examples:
+        >>> _damaged_header_problem("---\\nreference_id: PMID:1\\n---\\nBody") is None
+        True
+        >>> _damaged_header_problem("Legacy text.") is None
+        True
+        >>> _damaged_header_problem("---\\n\\n---\\nBody")
+        'the header is empty'
+        >>> _damaged_header_problem("---\\n- PMID:1\\n---\\nBody")
+        'the header is a list, not a mapping'
+        >>> _damaged_header_problem("---\\nreference_id: PMID:1\\n")
+        'the header has no closing --- delimiter'
+        >>> "quoted scalar" in _damaged_header_problem("---\\ntitle: 'unfinished\\n---\\nBody")
+        True
+    """
+    if not content_text.startswith("---"):
+        return None
+    split = ReferenceFetcher._split_frontmatter(content_text)
+    if split is None:
+        return "the header has no closing --- delimiter"
+    try:
+        metadata = _SAFE_YAML.load(split[0])
+    except YAMLError as error:  # damaged on-disk data, reported to the caller
+        return f"the header is not valid YAML: {error}"
+    if metadata is None:
+        return "the header is empty"
+    if not isinstance(metadata, dict):
+        return f"the header is a {type(metadata).__name__}, not a mapping"
+    return None
+
+
 def _read_stored_reference_id(cache_path: Path) -> Optional[str]:
     """The ``reference_id`` recorded in a cache file's frontmatter, if any.
 
@@ -641,6 +686,8 @@ class ReferenceFetcher:
                 allow_stale=self.config.trust_cached_entries,
                 allow_stale_html=self.config.trust_cached_entries,
             )
+            if cached is None and self.config.trust_cached_entries:
+                self._refuse_damaged_trusted_entry(normalized_reference_id)
             if cached and self.config.trust_cached_entries:
                 # Trusted: serve what is on disk. No staleness re-fetch and no
                 # full-text retry, so nothing can shorten the body or replace it
@@ -725,6 +772,29 @@ class ReferenceFetcher:
         """Record an outcome in the memory cache and return it for the caller."""
         self._cache[normalized_reference_id] = outcome
         return outcome
+
+    def _refuse_damaged_trusted_entry(self, normalized_reference_id: str) -> None:
+        """Raise if a trusted cache entry exists but its header cannot be read.
+
+        Without ``trust_cached_entries`` a damaged entry reads as absent and a
+        fetch replaces it (#133). A trusted cache is reviewed evidence: a fetch
+        could replace text a curator quoted, so the damage is reported instead
+        and the file is left as it is.
+
+        Raises:
+            DamagedCacheEntryError: if the entry's header is damaged
+        """
+        cache_path = self.find_cache_file(normalized_reference_id)
+        if not cache_path.exists():
+            return
+        problem = _damaged_header_problem(cache_path.read_text(encoding="utf-8"))
+        if problem is None:
+            return
+        raise DamagedCacheEntryError(
+            f"Cache entry {cache_path} for {normalized_reference_id} cannot be read: "
+            f"{problem}. trust_cached_entries is set, so it is not re-fetched; repair "
+            "the file, or delete it to fetch the reference again."
+        )
 
     def _stale_fallback(
         self, normalized_reference_id: str, force_refresh: bool

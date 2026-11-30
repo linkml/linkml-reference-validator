@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "disclaimer": "Do not rely on openFDA to make decisions regarding medical care. While we make every effort to ensure that data is accurate, you should assume all results are unvalidated. We may limit or otherwise restrict your access to the API in line with our Terms of Service.",
+    "terms": "https://open.fda.gov/terms/",
+    "license": "https://open.fda.gov/license/",
+    "last_updated": "2026-11-23",
+    "results": {
+      "skip": 0,
+      "limit": 1,
+      "total": 1
+    }
+  },
+  "results": [
+    {
+      "third_party_flag": "Y",
+      "life_sustain_support_flag": "N",
+      "gmp_exempt_flag": "N",
+      "summary_malfunction_reporting": "Eligible",
+      "product_code": "EBF",
+      "openfda": {
+        "k_number": [
+          "K970246",
+          "K171772",
+          "K100083"
+        ],
+        "registration_number": [
+          "",
+          "8031058",
+          "3011649314"
+        ],
+        "fei_number": [
+          "",
+          "3011649314",
+          "3008912871"
+        ]
+      },
+      "review_panel": "DE",
+      "medical_specialty": "DE",
+      "device_name": "Material, Tooth Shade, Resin",
+      "review_code": "",
+      "unclassified_reason": "",
+      "medical_specialty_description": "Dental",
+      "device_class": "2",
+      "definition": "",
+      "regulation_number": "872.3690",
+      "implant_flag": "N",
+      "submission_type_id": "1"
+    }
+  ]
+}

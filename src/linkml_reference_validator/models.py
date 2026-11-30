@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -683,7 +683,8 @@ class ReferenceValidationConfig(BaseModel):
         default_factory=dict,
         description=(
             "Per-source extra fields to capture. "
-            "Keys are source prefixes (e.g. 'clinicaltrials', 'PMID'). "
+            "Keys are source prefixes (e.g. 'clinicaltrials', 'PMID', or the prefix of a "
+            "configured JSON API source). "
             "Values map field_name -> JSONPath expression into the raw API response. "
             "Prefer JSONPath expressions that point to a single value (string/number). "
             "If the path selects a list, its elements are converted to strings and joined with spaces. "
@@ -862,6 +863,16 @@ class ReferenceValidationConfig(BaseModel):
         return files_dir
 
 
+#: What a JSON API source's ``fields`` entry may hold: one JSONPath, or, for
+#: ``content`` only, a list of them or a mapping of labels to them.
+JSONAPIFieldSpec = Union[str, list[str], dict[str, str]]
+
+#: The ``content_type`` values a JSON API source may set. ``abstract_only`` lets
+#: the full-text chain look further and notes "only abstract available" on a
+#: failed quote; ``full_text`` says the record itself is the whole text.
+JSON_API_CONTENT_TYPES = ("abstract_only", "full_text")
+
+
 @dataclass
 class JSONAPISourceConfig:
     """Configuration for a JSON API reference source.
@@ -896,14 +907,34 @@ class JSONAPISourceConfig:
         ... )
         >>> config_with_auth.headers["Authorization"]
         'Bearer ${API_KEY}'
+
+        >>> # Several fields in the quotable text, as "Label: value" lines
+        >>> record = JSONAPISourceConfig(
+        ...     prefix="FDA_PRODUCT_CODE",
+        ...     url_template="https://api.fda.gov/device/classification.json?search=product_code:{id}",
+        ...     fields={
+        ...         "title": "$.results[0].device_name",
+        ...         "content": {
+        ...             "Device class": "$.results[0].device_class",
+        ...             "Regulation number": "$.results[0].regulation_number",
+        ...         },
+        ...     },
+        ... )
+        >>> list(record.fields["content"])
+        ['Device class', 'Regulation number']
     """
 
     prefix: str
     url_template: str  # URL with {id} placeholder, e.g. "https://api.example.com/v1/{id}"
-    fields: dict[str, str]  # Field name -> JSONPath expression
+    # Field name -> JSONPath expression. ``content`` alone may also be a list of
+    # expressions, or a mapping of labels to expressions (see JSONAPISource).
+    fields: dict[str, JSONAPIFieldSpec]
     id_patterns: list[str] = field(default_factory=list)  # Regex patterns for bare ID matching
     headers: dict[str, str] = field(default_factory=dict)  # HTTP headers (supports ${VAR} interpolation)
     store_raw_response: bool = False  # Store full response in metadata['raw_response']
+    # One of JSON_API_CONTENT_TYPES. None: "full_text" when content is a list or
+    # mapping of fields (a record, not an abstract), else "abstract_only".
+    content_type: Optional[str] = None
 
 
 @dataclass

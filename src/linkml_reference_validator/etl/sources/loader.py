@@ -27,7 +27,10 @@ from typing import Optional
 
 from ruamel.yaml import YAML
 
-from linkml_reference_validator.models import JSONAPISourceConfig
+from linkml_reference_validator.models import (
+    JSON_API_CONTENT_TYPES,
+    JSONAPISourceConfig,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +235,20 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
         logger.warning(f"Source '{prefix}' has no 'fields' defined")
         return None
 
+    for field_name, spec in fields.items():
+        problem = _field_spec_problem(field_name, spec)
+        if problem:
+            logger.warning(f"Source '{prefix}' field '{field_name}' {problem}; source skipped")
+            return None
+
+    content_type = data.get("content_type")
+    if content_type is not None and content_type not in JSON_API_CONTENT_TYPES:
+        logger.warning(
+            f"Source '{prefix}' has content_type {content_type!r}; expected one of "
+            f"{', '.join(JSON_API_CONTENT_TYPES)}; source skipped"
+        )
+        return None
+
     id_patterns = data.get("id_patterns", [])
     if not isinstance(id_patterns, list):
         id_patterns = [id_patterns] if id_patterns else []
@@ -249,7 +266,47 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
         id_patterns=id_patterns,
         headers=headers,
         store_raw_response=bool(store_raw),
+        content_type=content_type,
     )
+
+
+def _field_spec_problem(field_name: str, spec: object) -> Optional[str]:
+    """Say what is wrong with one ``fields`` entry, or None when it is valid.
+
+    Every field takes one JSONPath string. ``content`` may also take a
+    non-empty list of them, or a non-empty mapping of labels to them.
+
+    Examples:
+        >>> _field_spec_problem("title", "$.name") is None
+        True
+        >>> _field_spec_problem("content", ["$.a", "$.b"]) is None
+        True
+        >>> _field_spec_problem("content", {"Device class": "$.a"}) is None
+        True
+        >>> _field_spec_problem("title", ["$.a"])
+        'must be a JSONPath string (only content takes a list or mapping)'
+        >>> _field_spec_problem("content", {"Label": ["$.a"]})
+        'must map each label to a JSONPath string'
+        >>> _field_spec_problem("content", [])
+        'must not be empty'
+    """
+    if isinstance(spec, str):
+        return None
+    if field_name != "content":
+        return "must be a JSONPath string (only content takes a list or mapping)"
+    if isinstance(spec, list):
+        if not spec:
+            return "must not be empty"
+        if not all(isinstance(path, str) for path in spec):
+            return "must list JSONPath strings only"
+        return None
+    if isinstance(spec, dict):
+        if not spec:
+            return "must not be empty"
+        if not all(isinstance(k, str) and isinstance(v, str) for k, v in spec.items()):
+            return "must map each label to a JSONPath string"
+        return None
+    return "must be a JSONPath string, a list of them, or a mapping of labels to them"
 
 
 def register_custom_sources(

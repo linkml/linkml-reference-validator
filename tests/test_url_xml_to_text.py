@@ -188,10 +188,47 @@ def test_inline_tags_inside_a_word_add_no_space():
     )
 
 
-@pytest.mark.parametrize("name", ["DIV1", "DIV5", "DIV9", "div", "P", "p", "HEAD", "LI", "BR"])
+@pytest.mark.parametrize("name", ["DIV1", "DIV5", "DIV9", "div", "P", "p", "H2", "LI", "BR"])
 def test_known_block_names_break_even_inside_mixed_text(name):
     body = f"<doc>before<{name}>inside</{name}>after</doc>".encode()
     assert xml_to_text(body).splitlines() == ["before", "inside", "after"]
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        # <B> sits in <I>, which has no text of its own but is itself inline.
+        (b"<P>a <I><B>bold italic</B></I> d</P>", "a bold italic d"),
+        (b"<P>a <I><B><SU>deep</SU></B></I> d</P>", "a deep d"),
+        # A paragraph holding only elements still reads as one line.
+        (b"<P><I>(a)</I> <B>Identification.</B></P>", "(a) Identification."),
+        (b"<P><I>(a)</I><B>Identification.</B></P>", "(a)Identification."),
+    ],
+    ids=["nested", "deeply-nested", "element-only-p", "element-only-p-no-space"],
+)
+def test_nested_inline_elements_stay_on_one_line(body, expected):
+    assert xml_to_text(body) == expected
+
+
+@pytest.mark.parametrize("name", ["title", "head", "item"])
+def test_a_title_inside_running_text_is_inline(name):
+    """TEI puts <title> in running text; only true breaks always break."""
+    body = f"<p>See <{name}>Hamlet</{name}> act 1</p>".encode()
+    assert xml_to_text(body) == "See Hamlet act 1"
+
+
+def test_a_record_inside_a_paragraph_free_container_still_splits():
+    body = b"<results><rec><name>Resin</name><class>2</class></rec></results>"
+    assert xml_to_text(body).splitlines() == ["Resin", "2"]
+
+
+def test_a_prefixed_jats_root_is_read_as_jats(config):
+    body = (
+        b'<?xml version="1.0"?><j:article xmlns:j="urn:jats"><j:front><j:article-title>'
+        b"A study</j:article-title></j:front><j:body><j:p>Body text.</j:p></j:body></j:article>"
+    )
+    reference = _fetch("https://example.org/a.xml", body, "application/xml", config)
+    assert reference.content == "Body text."
 
 
 def test_entities_and_cdata_are_decoded():

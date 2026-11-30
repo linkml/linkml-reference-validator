@@ -565,30 +565,38 @@ class XMLExtractor(Extractor):
         )
 
 
-#: Element names that always start a new line, compared on the lowercased
-#: local name. Any other element is a block only when it sits among elements
-#: with no text between them (see :func:`xml_to_text`). These are listed so
-#: a break inside running text, such as ``<BR/>`` or a nested ``<P>``, is
-#: kept. ``div`` also covers eCFR's numbered ``DIV1`` to ``DIV9``.
-XML_BLOCK_ELEMENTS = frozenset(
-    {"p", "para", "head", "title", "li", "item", "tr", "row", "br", "section", "sec"}
-)
-_NUMBERED_BLOCK = re.compile(r"(?:div|h)\d*")
+#: Element names that always start a new line, even inside running text,
+#: compared on the lowercased local name. Only true breaks are listed: a
+#: ``<BR/>`` or a nested ``<P>``. ``div`` also covers eCFR's numbered
+#: ``DIV1`` to ``DIV9``. A name such as ``title`` is left out, since TEI puts
+#: it inside a sentence (``See <title>Hamlet</title> act 1``).
+XML_BREAK_ELEMENTS = frozenset({"p", "para", "li", "tr", "row", "br", "section", "sec"})
+#: Element names whose content is running text, so their children are inline
+#: even when no text sits between them (``<P><I>(a)</I> <B>Identification.</B></P>``).
+XML_TEXT_BLOCK_ELEMENTS = frozenset({"p", "para", "head", "title", "li"})
+_NUMBERED_BREAK = re.compile(r"div\d*|h\d")
 
 
-def _is_named_block(element: etree._Element) -> bool:
-    """Report whether an element's name alone makes it a block.
+def _local_name(element: etree._Element) -> str:
+    """An element's local name, lowercased.
 
     Examples:
-        >>> _is_named_block(etree.fromstring(b"<DIV8/>"))
-        True
-        >>> _is_named_block(etree.fromstring(b'<x:P xmlns:x="urn:x"/>'))
-        True
-        >>> _is_named_block(etree.fromstring(b"<I/>"))
-        False
+        >>> _local_name(etree.fromstring(b'<x:P xmlns:x="urn:x"/>'))
+        'p'
     """
-    name = etree.QName(element).localname.lower()
-    return name in XML_BLOCK_ELEMENTS or _NUMBERED_BLOCK.fullmatch(name) is not None
+    return str(etree.QName(element).localname).lower()
+
+
+def _is_break(name: str) -> bool:
+    """Report whether an element of this local name always starts a new line.
+
+    Examples:
+        >>> _is_break("div8"), _is_break("p"), _is_break("h2")
+        (True, True, True)
+        >>> _is_break("i"), _is_break("title")
+        (False, False)
+    """
+    return name in XML_BREAK_ELEMENTS or _NUMBERED_BREAK.fullmatch(name) is not None
 
 
 def _has_direct_text(element: etree._Element) -> bool:
@@ -617,11 +625,12 @@ def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
     An element starts and ends a line when it is a block, and adds nothing
     when it is inline, so ``<I>Identification.</I> Zinc`` reads as
     ``Identification. Zinc`` and a quote can run across the tag. An element is
-    inline when its parent holds text of its own (mixed content, as with
-    ``<I>`` inside ``<P>``), unless its name is in
-    :data:`XML_BLOCK_ELEMENTS`. Elements with no text between them, as in a
-    record such as ``<name>X</name><id>Y</id>``, are blocks, so their values
-    do not run together. Whitespace runs collapse to one space, and lines are
+    inline when its parent is running text: the parent holds text of its own
+    (mixed content, as with ``<I>`` inside ``<P>``), is itself inline (``<B>``
+    inside that ``<I>``), or is named in :data:`XML_TEXT_BLOCK_ELEMENTS`. A
+    name in :data:`XML_BREAK_ELEMENTS` is a block wherever it appears. Any
+    other element is a block, so the fields of a record such as
+    ``<name>X</name><id>Y</id>`` do not run together. Whitespace runs collapse to one space, and lines are
     stripped and never blank.
 
     Returns None when the input is not well-formed XML, or holds no text.
@@ -636,6 +645,8 @@ def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
         'Resin\n2'
         >>> xml_to_text(b"<p>A &amp; B<br/>C</p>")
         'A & B\nC'
+        >>> xml_to_text(b"<P>a <I><B>bold italic</B></I> d</P>")
+        'a bold italic d'
         >>> xml_to_text(b"not xml") is None
         True
     """
@@ -655,22 +666,26 @@ def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
             lines.append(text)
         line.clear()
 
-    # One flag per open element: does it hold text of its own? A child is
-    # inline only inside such a parent. iterwalk keeps this iterative, so a
-    # deeply nested document is flattened like any other.
-    mixed: list[bool] = []
+    # One flag per open element: are its children running text? iterwalk
+    # keeps this iterative, so a deeply nested document is flattened like any
+    # other.
+    running_text: list[bool] = []
     blocks: list[bool] = []
     for event, element in etree.iterwalk(root, events=("start", "end")):
         if event == "start":
-            block = _is_named_block(element) or not (mixed and mixed[-1])
+            name = _local_name(element)
+            inline = bool(running_text and running_text[-1]) and not _is_break(name)
+            block = not inline
             blocks.append(block)
-            mixed.append(_has_direct_text(element))
+            running_text.append(
+                inline or name in XML_TEXT_BLOCK_ELEMENTS or _has_direct_text(element)
+            )
             if block:
                 end_line()
             if element.text:
                 line.append(element.text)
         else:
-            mixed.pop()
+            running_text.pop()
             if blocks.pop():
                 end_line()
             if element.tail and element is not root:

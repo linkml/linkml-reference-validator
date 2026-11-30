@@ -19,7 +19,7 @@ import requests
 
 from linkml_reference_validator.models import ReferenceContent, ReferenceValidationConfig
 from linkml_reference_validator.etl.sources.base import ReferenceSource, ReferenceSourceRegistry
-from linkml_reference_validator.etl.acquire import ContentAcquirer, _root_element, sniff_format
+from linkml_reference_validator.etl.acquire import ContentAcquirer, root_element, sniff_format
 from linkml_reference_validator.etl.extract.html import html_to_text
 from linkml_reference_validator.etl.extract.xml import XMLExtractor, xml_to_text
 from linkml_reference_validator.etl.extract.pdf import PDFExtractor, UnreadablePDFError
@@ -30,8 +30,8 @@ from linkml_reference_validator.etl.rules import (
 
 logger = logging.getLogger(__name__)
 
-#: Root elements of the JATS documents :class:`XMLExtractor` reads: one
-#: article, or PMC's article set. Other XML is flattened whole, even when it
+#: Root elements (local names) of the JATS documents :class:`XMLExtractor`
+#: reads: one article, or PMC's article set. Other XML is flattened whole, even when it
 #: has ``<body>`` and ``<p>`` (DITA, TEI), so none of its text is narrowed away.
 JATS_ROOTS = (b"article", b"pmc-articleset")
 
@@ -144,7 +144,7 @@ class URLSource(ReferenceSource):
             # any other XML (eCFR, feeds, records) is flattened whole. Bytes,
             # not the decoded text, so an encoding declaration is honoured.
             # XML that is not well formed is kept as fetched.
-            article = XMLExtractor().extract(data) if _root_element(data) in JATS_ROOTS else None
+            article = XMLExtractor().extract(data) if self._is_jats(data) else None
             content = article or xml_to_text(data) or content
 
         return ReferenceContent(
@@ -243,6 +243,21 @@ class URLSource(ReferenceSource):
         match = _TITLE_TAG.search(content)
         return match is not None and is_bot_challenge_title(match.group(1))
 
+    @staticmethod
+    def _is_jats(data: bytes) -> bool:
+        """Report whether an XML body's root is a JATS article, with or without a prefix.
+
+        Examples:
+            >>> URLSource._is_jats(b'<?xml version="1.0"?><article/>')
+            True
+            >>> URLSource._is_jats(b'<j:article xmlns:j="urn:jats"/>')
+            True
+            >>> URLSource._is_jats(b"<topic><body/></topic>")
+            False
+        """
+        root = root_element(data)
+        return root is not None and root.rpartition(b":")[2] in JATS_ROOTS
+
     @classmethod
     def _markup_format(cls, data: bytes, content_type: str) -> Optional[str]:
         """Say whether a body is to be flattened as ``"html"`` or ``"xml"``, or neither.
@@ -281,7 +296,7 @@ class URLSource(ReferenceSource):
             return None
         subtype = content_type.split(";", 1)[0].strip().rpartition("/")[2]
         if subtype == "xml" or subtype.endswith("+xml") or sniffed == "xml":
-            return "html" if _root_element(data) == b"html" else "xml"
+            return "html" if root_element(data) == b"html" else "xml"
         return None
 
     @staticmethod

@@ -117,9 +117,11 @@ begins with an XML declaration. XHTML is handled as HTML, as above. SVG is store
 - Any other XML, such as a CFR section from the eCFR versioner API, is
   flattened whole. Tags and attributes are dropped and all text is kept.
   An element inside running text (`<I>` within `<P>`) is removed in place,
-  adding no space, so a quote can run across it. Any other element starts a
-  new line, as do `<P>`, `<HEAD>`, `<DIV1>`-`<DIV9>`, `<BR>` and similar
-  names wherever they appear. A record such as
+  adding no space, so a quote can run across it. Nested formatting
+  (`<I><B>…</B></I>`) and the contents of `<P>`, `<HEAD>`, `<TITLE>` and
+  `<LI>` count as running text too. Any other element starts a new line, and
+  `<P>`, `<DIV1>`-`<DIV9>`, `<H1>`-`<H6>`, `<BR>`, `<LI>` and table rows
+  start one wherever they appear. A record such as
   `<name>Resin</name><class>2</class>` becomes two lines, not `Resin2`.
 - Entities are decoded by the parser. External entities, DTDs and the network
   are never read. XML that is not well formed (a download cut short, two

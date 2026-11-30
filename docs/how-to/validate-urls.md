@@ -118,8 +118,8 @@ begins with an XML declaration. XHTML is handled as HTML, as above. SVG is store
   flattened whole. Tags and attributes are dropped and all text is kept.
   An element inside running text (`<I>` within `<P>`) is removed in place,
   adding no space, so a quote can run across it. Nested formatting
-  (`<I><B>…</B></I>`) counts as running text too, as does a single element
-  alone in a `<P>`, `<HEAD>`, `<TITLE>` or `<LI>`. Several elements side by
+  (`<I><B>…</B></I>`) counts as running text too, as does the content of a
+  `<P>`, `<HEAD>`, `<TITLE>` or `<LI>` holding just one child element. Several elements side by
   side with no text between them are fields, not prose, and each gets its
   own line; a line break never stops a quote matching, since whitespace is
   normalized. Any other element starts a new line, and

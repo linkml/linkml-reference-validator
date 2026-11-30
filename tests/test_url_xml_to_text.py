@@ -228,6 +228,18 @@ def test_sibling_elements_without_text_between_are_not_welded(body, expected):
     assert xml_to_text(body).splitlines() == expected
 
 
+def test_adjacent_inline_siblings_with_no_text_between_are_split_on_purpose():
+    """The mirror case, accepted: the source cannot tell a superscript run
+    together with its word from two fields. A break is the safe side, so
+    this reads "Zinc 1", and a quote typed as "Zinc1" will not match."""
+    assert xml_to_text(b"<P>see <I><B>Zinc</B><SU>1</SU></I> d</P>").splitlines() == [
+        "see",
+        "Zinc",
+        "1",
+        "d",
+    ]
+
+
 def test_a_quote_across_split_siblings_still_matches(config):
     body = b"<doc><P><I>(a)</I> <B>Identification.</B> Zinc oxide.</P><P><I>(b)</I><B>Use.</B></P></doc>"
     reference = _fetch("https://example.org/x", body, "text/xml", config)

@@ -814,6 +814,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#xml-responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XML responses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#titles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1743,6 +1754,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#xml-responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XML responses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#titles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2014,7 +2036,7 @@
 <ol>
 <li>Fetches the web page content</li>
 <li>Extracts the page title (see <a href="#titles">Titles</a>)</li>
-<li>Converts HTML to readable text and caches it for future validations</li>
+<li>Converts HTML or XML to readable text and caches it for future validations</li>
 <li>Validates your supporting text against the page content</li>
 </ol>
 <h2 id="url-format">URL Format</h2>
@@ -2061,7 +2083,7 @@ HTTP/HTTPS URLs and will be normalized to <code>url:</code> internally):</p>
 <p>The fetcher stores:</p>
 <ul>
 <li><strong>Title</strong>: See <a href="#titles">Titles</a></li>
-<li><strong>Content</strong>: Readable text for HTML pages; plain text and XML as received;
+<li><strong>Content</strong>: Readable text for HTML and XML; plain text as received;
   extracted text for PDFs</li>
 <li><strong>Content type</strong>: <code>url</code> for pages, <code>full_text_pdf</code> for PDFs with text</li>
 </ul>
@@ -2084,6 +2106,41 @@ narrowed to the article body. Because caches are often committed to public
 repositories and page scripts routinely carry signed asset URLs and API keys,
 <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, <code>&lt;noscript&gt;</code> and <code>&lt;template&gt;</code> elements and HTML comments
 are removed with their text, and no tag attribute reaches the cache.</p>
+<h4 id="xml-responses">XML responses</h4>
+<p>A response is read as XML when its media type is XML (<code>text/xml</code>,
+<code>application/xml</code>, or a <code>+xml</code> type such as <code>application/rss+xml</code>) or it
+begins with an XML declaration. XHTML is handled as HTML, as above. SVG is stored as received.</p>
+<ul>
+<li>A JATS article (root <code>&lt;article&gt;</code> or <code>&lt;pmc-articleset&gt;</code>, as PMC serves) is read the way
+  other article sources read it: its body paragraphs and tables. Front matter
+  such as the abstract and title is not kept; cite the article's <code>PMID:</code> or
+  <code>DOI:</code> for those.</li>
+<li>Any other XML, such as a CFR section from the eCFR versioner API, is
+  flattened whole. Tags and attributes are dropped and all text is kept.
+  An element inside running text (<code>&lt;I&gt;</code> within <code>&lt;P&gt;</code>) is removed in place,
+  adding no space, so a quote can run across it. Nested formatting
+  (<code>&lt;I&gt;&lt;B&gt;…&lt;/B&gt;&lt;/I&gt;</code>) counts as running text too, as does the content of a
+  <code>&lt;P&gt;</code>, <code>&lt;HEAD&gt;</code>, <code>&lt;TITLE&gt;</code> or <code>&lt;LI&gt;</code> holding just one child element. Several elements side by
+  side with no text between them are fields, not prose, and each gets its
+  own line; a line break never stops a quote matching, since whitespace is
+  normalized. Any other element starts a new line, and
+  <code>&lt;P&gt;</code>, <code>&lt;DIV1&gt;</code>-<code>&lt;DIV9&gt;</code>, <code>&lt;H1&gt;</code>-<code>&lt;H6&gt;</code>, <code>&lt;BR&gt;</code>, <code>&lt;LI&gt;</code> and table rows
+  start one wherever they appear. A record such as
+  <code>&lt;name&gt;Resin&lt;/name&gt;&lt;class&gt;2&lt;/class&gt;</code> becomes two lines, not <code>Resin2</code>.</li>
+<li>Entities are decoded by the parser. External entities, DTDs and the network
+  are never read. XML that is not well formed (a download cut short, two
+  root elements) is stored as received rather than partly recovered, since
+  recovery can silently drop text.</li>
+</ul>
+<p>For example, this eCFR section</p>
+<pre><code class="language-xml">&lt;DIV8 N=&quot;872.3275&quot; TYPE=&quot;SECTION&quot;&gt;
+&lt;HEAD&gt;§ 872.3275 Dental cement.&lt;/HEAD&gt;
+&lt;P&gt;(a) &lt;I&gt;Zinc oxide-eugenol&lt;/I&gt;—(1) &lt;I&gt;Identification.&lt;/I&gt; Zinc oxide-eugenol is ...&lt;/P&gt;
+</code></pre>
+<p>is cached as</p>
+<pre><code class="language-text">§ 872.3275 Dental cement.
+(a) Zinc oxide-eugenol—(1) Identification. Zinc oxide-eugenol is ...
+</code></pre>
 <h4 id="titles">Titles</h4>
 <p>For HTML pages the title is the <code>citation_title</code> meta tag when present (the
 Highwire / Google Scholar convention, which names the article rather than the
@@ -2250,7 +2307,7 @@ linkml-reference-validator validate text \
 <td>Content Type</td>
 <td>Abstract + Full Text</td>
 <td>Abstract</td>
-<td>Raw HTML/text</td>
+<td>Text of HTML/XML; raw plain text</td>
 <td>Raw file content</td>
 </tr>
 <tr>

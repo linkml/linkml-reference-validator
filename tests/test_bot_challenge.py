@@ -203,6 +203,55 @@ def test_a_cached_challenge_page_is_not_served_while_still_challenged(
     assert fetcher.fetch(f"url:{URL}") is None
 
 
+def test_trusted_cached_challenge_page_is_not_refetched_or_rewritten(
+    tmp_path, poisoned_entry, caplog
+):
+    """Under trust_cached_entries, a cached bot-challenge page is neither served nor rewritten (#186)."""
+    import logging
+
+    before = poisoned_entry.read_bytes()
+    trusted_cfg = ReferenceValidationConfig(
+        cache_dir=tmp_path, rate_limit_delay=0.0, trust_cached_entries=True
+    )
+    trusted_fetcher = ReferenceFetcher(trusted_cfg)
+
+    with patch("linkml_reference_validator.etl.sources.url.ContentAcquirer") as mock_acq:
+        mock_acq.side_effect = AssertionError(
+            "Network must not be contacted for a trusted cached bot-challenge entry"
+        )
+        with caplog.at_level(logging.WARNING):
+            result = trusted_fetcher.fetch(f"url:{URL}")
+            val = SupportingTextValidator(trusted_cfg)
+            v_res = val.validate("onset typically in childhood", f"url:{URL}", expected_title=TITLE)
+            t_res = val.validate_title(f"url:{URL}", expected_title=TITLE)
+
+    assert result is None
+    assert poisoned_entry.read_bytes() == before
+    assert str(poisoned_entry) in caplog.text
+    assert CHALLENGE_TITLE in caplog.text
+    assert "trust_cached_entries" in caplog.text
+    for r in (v_res, t_res):
+        assert not r.is_valid
+        assert "Title mismatch" not in r.message
+
+
+def test_trusted_cached_challenge_page_can_be_refreshed_with_force(
+    tmp_path, poisoned_entry
+):
+    """An explicit force_refresh=True still replaces a cached challenge page under trust."""
+    trusted_fetcher = ReferenceFetcher(
+        ReferenceValidationConfig(
+            cache_dir=tmp_path, rate_limit_delay=0.0, trust_cached_entries=True
+        )
+    )
+    with _serving(ARTICLE):
+        result = trusted_fetcher.fetch(f"url:{URL}", force_refresh=True)
+
+    assert result is not None
+    assert result.title == TITLE
+    assert f"title: {TITLE}" in poisoned_entry.read_text()
+
+
 # --- the validator -----------------------------------------------------------
 
 

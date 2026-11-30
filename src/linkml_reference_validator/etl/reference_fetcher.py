@@ -688,6 +688,10 @@ class ReferenceFetcher:
             )
             if cached is None and self.config.trust_cached_entries:
                 self._refuse_damaged_trusted_entry(normalized_reference_id)
+                if self._is_trusted_bot_challenge_entry(normalized_reference_id):
+                    return self._remember(
+                        normalized_reference_id, FetchOutcome(content=None)
+                    )
             if cached and self.config.trust_cached_entries:
                 # Trusted: serve what is on disk. No staleness re-fetch and no
                 # full-text retry, so nothing can shorten the body or replace it
@@ -779,7 +783,7 @@ class ReferenceFetcher:
         Without ``trust_cached_entries`` a damaged entry reads as absent and a
         fetch replaces it (#133). A trusted cache is reviewed evidence: a fetch
         could replace text a curator quoted, so the damage is reported instead
-        and the file is left as it is.
+        and the file is left as it is. ``force_refresh`` bypasses this.
 
         Raises:
             DamagedCacheEntryError: if the entry's header is damaged
@@ -795,6 +799,24 @@ class ReferenceFetcher:
             f"{problem}. trust_cached_entries is set, so it is not re-fetched; repair "
             "the file, or delete it to fetch the reference again."
         )
+
+    def _is_trusted_bot_challenge_entry(self, normalized_reference_id: str) -> bool:
+        """Return True if a trusted ``url:`` cache entry holds a bot-challenge page (#186)."""
+        if not normalized_reference_id.startswith("url:"):
+            return False
+        cache_path = self.find_cache_file(normalized_reference_id)
+        if not cache_path.exists():
+            return False
+        content_text = cache_path.read_text(encoding="utf-8")
+        if not content_text.startswith("---"):
+            return False
+        reference = self._load_markdown_format(content_text, normalized_reference_id)
+        if reference is None or not _same_reference_id(
+            self._canonical_cache_id(reference.reference_id),
+            self._canonical_cache_id(normalized_reference_id),
+        ):
+            return False
+        return is_bot_challenge_title(reference.title)
 
     def _stale_fallback(
         self, normalized_reference_id: str, force_refresh: bool
@@ -2113,15 +2135,25 @@ class ReferenceFetcher:
             # Written before URLSource declined challenge pages (#117), and
             # stamped current, so staleness would never catch it. It is not the
             # document under any flag, stale or trusted: treat it as absent so
-            # it is never evidence and the next good fetch replaces it. The
-            # legacy return above skips this, which is safe: challenge pages were
-            # cached by Markdown-era versions, never in the pre-Markdown format.
-            logger.warning(
-                "Ignoring cache entry for %s: it holds a bot-challenge page "
-                "(%r), not the document. It will be re-fetched.",
-                reference_id,
-                reference.title,
-            )
+            # it is never evidence. Under trust_cached_entries (#186), the file
+            # is not re-fetched or overwritten automatically; without trust, the
+            # next good fetch replaces it.
+            if self.config.trust_cached_entries:
+                logger.warning(
+                    "Ignoring cache entry %s for %s: it holds a bot-challenge page "
+                    "(%r), not the document. trust_cached_entries is set, so it is "
+                    "not re-fetched; refresh with --force or delete the file.",
+                    cache_path,
+                    reference_id,
+                    reference.title,
+                )
+            else:
+                logger.warning(
+                    "Ignoring cache entry for %s: it holds a bot-challenge page "
+                    "(%r), not the document. It will be re-fetched.",
+                    reference_id,
+                    reference.title,
+                )
             return None
         if (
             allow_stale

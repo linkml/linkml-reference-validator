@@ -139,6 +139,24 @@ def test_a_trusted_missing_entry_is_still_fetched(tmp_path):
     assert _fetch_with_stub(fetcher).content == FRESH_TEXT
 
 
+def test_damaged_header_problem_agrees_with_frontmatter_loader():
+    """_damaged_header_problem and _load_frontmatter_mapping agree on bad and good headers."""
+    from linkml_reference_validator.etl.reference_fetcher import (
+        _damaged_header_problem,
+        _load_frontmatter_mapping,
+    )
+
+    for header in BAD_HEADERS.values():
+        split = ReferenceFetcher._split_frontmatter(header)
+        assert _damaged_header_problem(header) is not None
+        assert split is None or _load_frontmatter_mapping(split[0]) is None
+
+    good = f"---\nreference_id: PMID:1\nextractor_version: {EXTRACTOR_CACHE_VERSION}\n---\nBody\n"
+    split_good = ReferenceFetcher._split_frontmatter(good)
+    assert _damaged_header_problem(good) is None
+    assert split_good is not None and _load_frontmatter_mapping(split_good[0]) is not None
+
+
 @pytest.mark.parametrize("header", BAD_HEADERS.values(), ids=BAD_HEADERS.keys())
 def test_a_damaged_header_is_not_served_even_as_stale(fetcher, header):
     """``allow_stale`` cannot serve a header that does not load."""

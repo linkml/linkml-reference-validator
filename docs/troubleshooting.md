@@ -997,7 +997,11 @@ is recovered from a publisher landing page or its embedded metadata rather than
 set to its URL (issue #93). Version 2 caches an HTML page as readable text
 rather than markup, so a quote that runs through a link or bold text matches
 (issue #102). Every quote that matched the version 1 markup still matches the
-text, provided the page itself has not changed. A `url:` entry with a missing or older stamp is
+text, provided the page itself has not changed. Version 3 caches an XML
+response as text rather than markup, so a quote that runs across an inline tag
+such as eCFR's `<I>` matches (issue #179). A JATS article read this way keeps
+only its body text, as from other article sources, so a quote of its abstract
+or title should cite the article's `PMID:` or `DOI:` instead. A `url:` entry with a missing or older stamp is
 re-fetched once on the next validation fetch. If the page cannot be reached,
 the old entry is still served and is not rewritten, so a later run retries.
 Other sources are unaffected. With `trust_cached_entries` set, old entries are

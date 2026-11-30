@@ -349,19 +349,48 @@ def _decode_undeclared(data: bytes) -> Union[bytes, str]:
 def _parse(data: Union[bytes, str]) -> Optional[BeautifulSoup]:
     """Parse untrusted article XML, returning None when it holds no document.
 
-    lxml parses first, with the settings every XML extractor shares (see
+    lxml parses first (see :func:`_parse_root`). Handing raw bytes straight to
+    BeautifulSoup lost the whole body when the document declared an entity.
+    The expanded tree is then re-read by BeautifulSoup, which the rendering
+    below is written against.
+    """
+    root = _parse_root(data)
+    if root is None:
+        return None
+    return BeautifulSoup(etree.tostring(root), "xml")
+
+
+def _parse_root(
+    data: Union[bytes, str], *, recover: bool = True
+) -> Optional[etree._Element]:
+    """Parse untrusted XML with lxml, returning its root, or None when it holds no document.
+
+    Uses the settings every XML extractor shares (see
     :mod:`~linkml_reference_validator.etl.extract.untrusted_xml`): internal
     entities are expanded, external ones (XXE) and the network are never
-    read, and libxml2's amplification limit stops billion laughs. Handing raw
-    bytes straight to BeautifulSoup lost the whole body when the document
-    declared an entity. The expanded tree is then re-read by BeautifulSoup,
-    which the rendering below is written against.
+    read, and libxml2's amplification limit stops billion laughs.
+
+    Args:
+        data: The document.
+        recover: Keep what parses from malformed input. Recovery can drop
+            text silently (a second root element, say), so a caller that
+            would rather keep the raw document passes False and gets None.
+
+    Examples:
+        >>> _parse_root(b"<a><b>x</b></a>").tag
+        'a'
+        >>> _parse_root(b"no markup") is None
+        True
+        >>> _parse_root(b"<a>one</a><b>two</b>").tag
+        'a'
+        >>> _parse_root(b"<a>one</a><b>two</b>", recover=False) is None
+        True
     """
     if isinstance(data, bytes):
         data = _decode_undeclared(data)
     data, encoding = encode_for_parser(_define_html_entities(data))
-    parser = untrusted_xml_parser(encoding=encoding, recover=True)
-    try:  # untrusted external input: recover mode still rejects an empty document
+    parser = untrusted_xml_parser(encoding=encoding, recover=recover)
+    try:  # untrusted external input: even recover mode rejects an empty document
         root = etree.fromstring(data, parser)
     except etree.XMLSyntaxError as e:
         logger.info("Could not parse XML: %s", e)
@@ -377,7 +406,7 @@ def _parse(data: Union[bytes, str]) -> Optional[BeautifulSoup]:
             len(parser.error_log),
             parser.error_log[0].message,
         )
-    return BeautifulSoup(etree.tostring(root), "xml")
+    return root
 
 
 def _table_heading(wrap: Tag) -> str:
@@ -534,3 +563,117 @@ class XMLExtractor(Extractor):
         return (
             "\n\n".join(part for part in [text, *_tables_as_text(soup)] if part) or None
         )
+
+
+#: Element names that always start a new line, compared on the lowercased
+#: local name. Any other element is a block only when it sits among elements
+#: with no text between them (see :func:`xml_to_text`). These are listed so
+#: a break inside running text, such as ``<BR/>`` or a nested ``<P>``, is
+#: kept. ``div`` also covers eCFR's numbered ``DIV1`` to ``DIV9``.
+XML_BLOCK_ELEMENTS = frozenset(
+    {"p", "para", "head", "title", "li", "item", "tr", "row", "br", "section", "sec"}
+)
+_NUMBERED_BLOCK = re.compile(r"(?:div|h)\d*")
+
+
+def _is_named_block(element: etree._Element) -> bool:
+    """Report whether an element's name alone makes it a block.
+
+    Examples:
+        >>> _is_named_block(etree.fromstring(b"<DIV8/>"))
+        True
+        >>> _is_named_block(etree.fromstring(b'<x:P xmlns:x="urn:x"/>'))
+        True
+        >>> _is_named_block(etree.fromstring(b"<I/>"))
+        False
+    """
+    name = etree.QName(element).localname.lower()
+    return name in XML_BLOCK_ELEMENTS or _NUMBERED_BLOCK.fullmatch(name) is not None
+
+
+def _has_direct_text(element: etree._Element) -> bool:
+    """Report whether an element holds text of its own, beside any children.
+
+    Examples:
+        >>> _has_direct_text(etree.fromstring(b"<P>(a) <I>x</I></P>"))
+        True
+        >>> _has_direct_text(etree.fromstring(b"<rec>\\n  <a>x</a>\\n  <b>y</b>\\n</rec>"))
+        False
+    """
+    if element.text and element.text.strip():
+        return True
+    return any(child.tail and child.tail.strip() for child in element)
+
+
+def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
+    r"""Flatten any XML document to readable text, for caching ``url:`` responses.
+
+    The fallback for XML that :class:`XMLExtractor` does not read as an
+    article, such as a CFR section from the eCFR versioner API. Tags and
+    attributes are dropped and every text node is kept, in document order.
+    Entities and CDATA are decoded by the parser; comments and processing
+    instructions are not text, though the text after them is.
+
+    An element starts and ends a line when it is a block, and adds nothing
+    when it is inline, so ``<I>Identification.</I> Zinc`` reads as
+    ``Identification. Zinc`` and a quote can run across the tag. An element is
+    inline when its parent holds text of its own (mixed content, as with
+    ``<I>`` inside ``<P>``), unless its name is in
+    :data:`XML_BLOCK_ELEMENTS`. Elements with no text between them, as in a
+    record such as ``<name>X</name><id>Y</id>``, are blocks, so their values
+    do not run together. Whitespace runs collapse to one space, and lines are
+    stripped and never blank.
+
+    Returns None when the input is not well-formed XML, or holds no text.
+    Malformed XML is not recovered, because recovery can drop text without
+    a trace (everything after a second root element, for one); the caller
+    keeps the document as it was instead.
+
+    Examples:
+        >>> xml_to_text(b"<DIV8><HEAD>Sec. 1</HEAD><P>(a) <I>Identification.</I> Zinc</P></DIV8>")
+        'Sec. 1\n(a) Identification. Zinc'
+        >>> xml_to_text(b"<rec><name>Resin</name><class>2</class></rec>")
+        'Resin\n2'
+        >>> xml_to_text(b"<p>A &amp; B<br/>C</p>")
+        'A & B\nC'
+        >>> xml_to_text(b"not xml") is None
+        True
+    """
+    root = _parse_root(data, recover=False)
+    if root is None:
+        return None
+    # Comments, processing instructions and unresolved entity references are
+    # not text, but the text after them is. Unwrapping them first merges that
+    # tail into its neighbour; iterwalk would not visit them at all.
+    etree.strip_tags(root, etree.Comment, etree.PI, etree.Entity)
+    lines: list[str] = []
+    line: list[str] = []
+
+    def end_line() -> None:
+        text = " ".join("".join(line).split())
+        if text:
+            lines.append(text)
+        line.clear()
+
+    # One flag per open element: does it hold text of its own? A child is
+    # inline only inside such a parent. iterwalk keeps this iterative, so a
+    # deeply nested document is flattened like any other.
+    mixed: list[bool] = []
+    blocks: list[bool] = []
+    for event, element in etree.iterwalk(root, events=("start", "end")):
+        if event == "start":
+            block = _is_named_block(element) or not (mixed and mixed[-1])
+            blocks.append(block)
+            mixed.append(_has_direct_text(element))
+            if block:
+                end_line()
+            if element.text:
+                line.append(element.text)
+        else:
+            mixed.pop()
+            if blocks.pop():
+                end_line()
+            if element.tail and element is not root:
+                line.append(element.tail)
+    end_line()
+    return "\n".join(lines) or None

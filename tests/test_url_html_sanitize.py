@@ -121,10 +121,13 @@ def test_plain_text_is_left_alone(config):
     assert result.content == body.decode()
 
 
-def test_xml_is_left_alone(config):
+def test_xml_is_flattened_not_sanitized_as_html(config):
+    """XML is not run through the HTML sanitizer. Since #179 it is flattened
+    to its text (see test_url_xml_to_text.py), so tags, attributes and
+    comments are gone and the text remains."""
     body = b'<?xml version="1.0"?><record id="7"><!-- c --><title>T</title></record>'
     result = _fetch("https://example.org/r.xml", body, "application/xml", config)
-    assert result.content == body.decode()
+    assert result.content == "T"
 
 
 def test_sanitize_html_is_idempotent():

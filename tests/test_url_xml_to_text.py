@@ -200,14 +200,38 @@ def test_known_block_names_break_even_inside_mixed_text(name):
         # <B> sits in <I>, which has no text of its own but is itself inline.
         (b"<P>a <I><B>bold italic</B></I> d</P>", "a bold italic d"),
         (b"<P>a <I><B><SU>deep</SU></B></I> d</P>", "a deep d"),
-        # A paragraph holding only elements still reads as one line.
-        (b"<P><I>(a)</I> <B>Identification.</B></P>", "(a) Identification."),
-        (b"<P><I>(a)</I><B>Identification.</B></P>", "(a)Identification."),
+        (b"<P>see <I><B>x</B></I></P>", "see x"),
     ],
-    ids=["nested", "deeply-nested", "element-only-p", "element-only-p-no-space"],
+    ids=["nested", "deeply-nested", "single-child-chain"],
 )
 def test_nested_inline_elements_stay_on_one_line(body, expected):
     assert xml_to_text(body) == expected
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        # Sibling elements with no text between them are fields, not prose,
+        # even inside a text block. A break costs a quote nothing (matching
+        # normalizes whitespace); welding "A" and "B" into "AB" would.
+        (b"<li><name>A</name><id>B</id></li>", ["A", "B"]),
+        (
+            b"<p><simpletable><strow><stentry>a</stentry><stentry>b</stentry>"
+            b"</strow></simpletable></p>",
+            ["a", "b"],
+        ),
+        (b"<P><I>(a)</I><B>Identification.</B></P>", ["(a)", "Identification."]),
+    ],
+    ids=["record-in-li", "dita-table-in-p", "element-only-p"],
+)
+def test_sibling_elements_without_text_between_are_not_welded(body, expected):
+    assert xml_to_text(body).splitlines() == expected
+
+
+def test_a_quote_across_split_siblings_still_matches(config):
+    body = b"<doc><P><I>(a)</I> <B>Identification.</B> Zinc oxide.</P><P><I>(b)</I><B>Use.</B></P></doc>"
+    reference = _fetch("https://example.org/x", body, "text/xml", config)
+    assert _found("(b) Use.", reference, config)
 
 
 @pytest.mark.parametrize("name", ["title", "head", "item"])

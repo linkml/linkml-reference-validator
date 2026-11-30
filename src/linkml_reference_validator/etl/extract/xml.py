@@ -571,8 +571,8 @@ class XMLExtractor(Extractor):
 #: ``DIV1`` to ``DIV9``. A name such as ``title`` is left out, since TEI puts
 #: it inside a sentence (``See <title>Hamlet</title> act 1``).
 XML_BREAK_ELEMENTS = frozenset({"p", "para", "li", "tr", "row", "br", "section", "sec"})
-#: Element names whose content is running text, so their children are inline
-#: even when no text sits between them (``<P><I>(a)</I> <B>Identification.</B></P>``).
+#: Element names whose content is running text, so a lone child element is
+#: inline even with no text beside it (``<P><I>Identification.</I></P>``).
 XML_TEXT_BLOCK_ELEMENTS = frozenset({"p", "para", "head", "title", "li"})
 _NUMBERED_BREAK = re.compile(r"div\d*|h\d")
 
@@ -626,11 +626,14 @@ def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
     when it is inline, so ``<I>Identification.</I> Zinc`` reads as
     ``Identification. Zinc`` and a quote can run across the tag. An element is
     inline when its parent is running text: the parent holds text of its own
-    (mixed content, as with ``<I>`` inside ``<P>``), is itself inline (``<B>``
-    inside that ``<I>``), or is named in :data:`XML_TEXT_BLOCK_ELEMENTS`. A
-    name in :data:`XML_BREAK_ELEMENTS` is a block wherever it appears. Any
-    other element is a block, so the fields of a record such as
-    ``<name>X</name><id>Y</id>`` do not run together. Whitespace runs collapse to one space, and lines are
+    (mixed content, as with ``<I>`` inside ``<P>``), or it is inline itself
+    (``<B>`` inside that ``<I>``) or named in :data:`XML_TEXT_BLOCK_ELEMENTS`
+    and holds at most one element. A name in :data:`XML_BREAK_ELEMENTS` is a
+    block wherever it appears. Any other element is a block, so the fields
+    of a record such as ``<name>X</name><id>Y</id>`` do not run together,
+    even inside a ``<li>``. Erring toward a break is deliberate: matching
+    normalizes whitespace, so a break never stops a quote matching, while
+    two words welded together would. Whitespace runs collapse to one space, and lines are
     stripped and never blank.
 
     Returns None when the input is not well-formed XML, or holds no text.
@@ -677,8 +680,13 @@ def xml_to_text(data: Union[bytes, str]) -> Optional[str]:
             inline = bool(running_text and running_text[-1]) and not _is_break(name)
             block = not inline
             blocks.append(block)
+            # Running text passes down through formatting (<I><B>), but not
+            # through an element holding only several elements with no text
+            # between them: those are fields or cells, and a break between
+            # them costs a quote nothing, where welding them would.
             running_text.append(
-                inline or name in XML_TEXT_BLOCK_ELEMENTS or _has_direct_text(element)
+                _has_direct_text(element)
+                or ((inline or name in XML_TEXT_BLOCK_ELEMENTS) and len(element) <= 1)
             )
             if block:
                 end_line()

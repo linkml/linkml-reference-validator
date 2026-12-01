@@ -87,6 +87,45 @@ The syntax is meant to read like a citation in plain markdown. It doesn't
 collide with markdown links (`[text](url)`), because it must start with
 `[source:`. And a single regular expression pulls it out.
 
+### Why a regex, and what else is possible
+
+LRV has two ways in. `validate data` reads YAML or JSON records against a
+LinkML schema, which suits curated datasets but not a report people read.
+`validate text-file` pulls quotes out of any text file with a regular
+expression you supply. For a report in markdown, the regex is the only option
+today.
+
+It works, but it's awkward. You write and maintain the regex yourself. It reads
+one line at a time, it's case-sensitive, it can't cope with a double quote
+inside an excerpt, and anything it doesn't match is skipped without a warning
+(see [the lint step](#5-the-regex-is-brittle-lint-for-it)). Other projects hit
+the same limits:
+[linkml/linkml-reference-validator#40](https://github.com/linkml/linkml-reference-validator/issues/40)
+comes from markdown that cites papers as `@ref PMID:… "title" excerpt: "…"`,
+where checking both the title and the excerpt takes two runs.
+
+The alternative is an HTML span. Markdown allows inline HTML, so the claim
+itself can be wrapped:
+
+```html
+<span data-source="file:sources/github/acme-disease-db/issue-234.md"
+      data-excerpt="labels: loader, blocked">Issue 234 is blocked</span>
+```
+
+| | Bracket marker | HTML span |
+| --- | --- | --- |
+| For | Works with LRV today. Reads as plain text in any editor, including a Google Doc, so it survives a move to Docs. | Read with an HTML parser, not a regex: it can wrap across lines, an excerpt can hold `&quot;`, and broken markup can be reported instead of skipped. Marks exactly which words the claim covers. Hidden when the report is rendered, although the raw file still needs stripping. |
+| Against | Needs a hand-written regex, with the limits above. Doesn't say where the claim starts: the review table guesses, from the end of the previous marker. | Noisy to write and to read in raw markdown. Google Docs has no inline HTML, so in a doc the tags are typed text that every reader sees. LRV can't read claims from spans in a document yet. |
+
+The nearest existing proposal is
+[linkml/linkml-reference-validator#91](https://github.com/linkml/linkml-reference-validator/issues/91)
+(open). It puts spans to a different use: `<span role="…">` inside an excerpt,
+marking which words support which part of a claim, with LRV removing the tags
+before matching. It's aimed at excerpts in data files rather than whole
+documents. But it targets the gap this page leaves to the PM's review, a real
+excerpt behind a wrong claim (see [What a pass means](#4-what-a-pass-means)), by
+making each link between claim and evidence explicit.
+
 ## 2. Snapshot sources into the project repo
 
 Every source the agent may cite is saved as a markdown file in the PM's
@@ -577,7 +616,9 @@ These would make the convention less fragile. None of them exist yet.
 
 - **A built-in claim syntax** (for example `validate markdown`) so users don't
   have to write the regex. It could report malformed markers instead of
-  skipping them, accept markers that wrap across lines, and count coverage.
+  skipping them, accept markers that wrap across lines, and count coverage. It
+  could accept the bracket marker, the
+  [span form](#why-a-regex-and-what-else-is-possible), or both.
 - **A `gdoc:<docId>` reference prefix.** It would look for an exported snapshot
   in a configured directory first, so v1 `file:sources/gdrive/<docId>--*.md`
   citations can become `gdoc:<docId>` without changing anything else, and

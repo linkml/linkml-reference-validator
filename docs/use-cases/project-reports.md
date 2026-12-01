@@ -1,0 +1,598 @@
+# Fact-Checking Project Reports
+
+Most of these docs assume your references are papers: PMIDs, DOIs, PMC full
+text. LRV doesn't need them to be. All it checks is whether an excerpt appears,
+word for word, in the source you cite. That check works just as well when the
+sources are meeting notes, GitHub issues, a Google Doc and a metrics dump.
+
+This page walks through one such case: a project manager who uses an agent to
+draft monthly status reports and wants a guardrail against hallucinated status
+claims. The example project, `acme/disease-db`, is made up, but every LRV
+output shown comes from running the current CLI on the files shown. Parts that
+LRV doesn't provide yet, such as the helper script and the skill, are marked
+**Proposed**.
+
+## The problem
+
+Each month the PM asks an agent to read the meeting notes, the shared Google
+Docs and the project's GitHub repos, and draft a report. The agent writes:
+
+> Issue 234 is blocked because Ann is waiting for Bob to merge the schema change.
+
+This is plausible, and maybe true. But where does it come from? Did Ann say it
+in a meeting, or did the agent put a `blocked` label together with an unrelated
+comment? If it's wrong, it reaches stakeholders under the PM's name, about named
+colleagues.
+
+To catch that, each factual statement carries the source it came from and the
+exact words it rests on. Then a deterministic tool, not another model, confirms
+those words are really there before the report goes out.
+
+## The workflow
+
+```mermaid
+flowchart LR
+    A[Google Docs<br/>GitHub<br/>metrics<br/>web] -->|export tools| B[sources/*.md<br/>snapshots]
+    B --> C[Agent drafts<br/>report.md<br/>with source markers]
+    C --> D{lint + LRV}
+    D -->|fail| C
+    D -->|pass| E[PM reviews<br/>claim vs excerpt]
+    E --> F[Strip markers]
+    F --> G[Stakeholder<br/>report]
+```
+
+1. **Snapshot** every source into the PM's project repo as markdown, using
+   export tools rather than the agent.
+2. **Draft**: the agent writes the report in markdown and tags each fact with a
+   `[source: ...]` marker.
+3. **Check**: a lint step confirms every marker is well formed, then LRV
+   confirms every excerpt is in its source.
+4. **Review**: the PM reads each claim beside its excerpt, which takes far less
+   time than rereading the sources.
+5. **Publish**: a script strips the markers to produce the copy for
+   stakeholders.
+
+Google Docs is where many PMs would rather work, but LRV can't read a Google
+Doc yet. So v1 works from **local markdown files**, and Google Docs come in as
+exports (see [below](#google-docs)).
+
+## 1. The claim convention
+
+A claim is ordinary prose followed by a marker:
+
+```text
+<claim> [source: <REFERENCE> "<EXCERPT>"]
+```
+
+The issue 234 sentence makes two claims, so it gets two markers:
+
+```markdown
+- Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acme-disease-db/issue-234.md "labels: loader, blocked"] because Ann is waiting for Bob to merge the synonym-type schema change [source: file:sources/meetings/2026-11-18-weekly-sync.md "Ann can't start the MONDO loader until Bob merges the schema change for synonym types"].
+```
+
+### Rules
+
+| Rule | Why |
+| --- | --- |
+| `REFERENCE` is an LRV reference ID: `file:` for a snapshot in the repo (the v1 default), `url:` for a public web page, or any other prefix LRV knows. | The marker is passed to LRV unchanged. A bare path gets `No source found for reference type`. |
+| `EXCERPT` is copied word for word, in straight `"..."` or curly `“...”` quotes. It may use `...` and `[editorial notes]` (see [Editorial Conventions](../concepts/editorial-conventions.md)). | LRV ignores differences in case, punctuation and spacing. Any other change in wording fails. |
+| An excerpt cannot contain a double quote. | It would end the excerpt early. Quote around it, or use `...`. |
+| The whole marker stays on one line, and reports are not hard-wrapped. | `validate text-file` reads one line at a time. Set your editor or formatter to keep each paragraph on one line (Prettier: `proseWrap: never`). |
+| One marker per fact. A *because* sentence usually needs two. | The excerpt can only vouch for the part of the sentence it covers. |
+| The excerpt includes the words that identify the fact, not just the number: `"Diseases: 200"`, not `"200"`. | `"200"` could match any 200 in the file. |
+| Numbers are quoted as the source writes them: `"Synonyms: 1,431"`, not `"1431"`. | A match must start and end on whole words, so `"Open issues: 1"` correctly fails against `Open issues: 12`, but this also means a reformatted number fails. |
+| Opinions, forecasts and recommendations are tagged `[assessment]` instead of a source. **Proposed.** | The tag makes it explicit that the PM chose to leave the statement unsourced, and the lint step can enforce that every bullet has one or the other. |
+
+The syntax is meant to read like a citation in plain markdown. It doesn't
+collide with markdown links (`[text](url)`), because it must start with
+`[source:`. And a single regular expression pulls it out.
+
+## 2. Snapshot sources into the project repo
+
+Every source the agent may cite is saved as a markdown file in the PM's
+project repo:
+
+```text
+project-repo/
+├── sources/
+│   ├── meetings/2026-11-18-weekly-sync.md
+│   ├── gdrive/1AbCdEfGhIjK--roadmap.md
+│   ├── github/acme-disease-db/issue-234.md
+│   ├── metrics/2026-11-30-db-stats.md
+│   └── metrics/2026-11-30-github.md
+└── reports/
+    └── 2026-11-monthly.md
+```
+
+Snapshots, rather than live lookups, because:
+
+- **The check is reproducible.** The report is checked against what the agent
+  read on report day. Live sources change: an issue is relabelled, the meeting
+  notes are tidied, and a check next week fails, or passes, for reasons that
+  have nothing to do with the report.
+- **It works for every source today.** LRV has no Google Docs source and no
+  GitHub-issue source, but it reads local markdown files.
+- **It stays private.** LRV never writes `file:` content to its cache (see
+  [Using Local Files](../how-to/use-local-files-and-urls.md#local-files-are-not-cached)),
+  so meeting notes don't get copied into a committed `references_cache/`.
+
+**The snapshot must come from an export tool, never from the agent.** If the
+agent retypes or summarises a Google Doc into `sources/`, it is checking its
+claims against its own writing, and the check proves nothing.
+
+Each snapshot starts with a small header saying where it came from. LRV reads
+the header as ordinary text, which does no harm, and the publish step can use
+`source_url` to turn markers into links.
+
+```markdown
+---
+source_url: https://github.com/acme/disease-db/issues/234
+retrieved: 2026-11-30
+---
+```
+
+### Google Docs
+
+In Google Docs, use **File → Download → Markdown (.md)**. Name the file after
+the document ID in the doc's URL (`docs.google.com/document/d/<docId>/edit`) so
+it can be traced back, and add the header:
+
+```markdown
+---
+source_url: https://docs.google.com/document/d/1AbCdEfGhIjK/edit
+retrieved: 2026-11-30
+---
+```
+
+To automate this, export through the Google Drive API, which can export a Doc
+as Markdown. Whichever way you export, the export tool must write the file, not
+the agent.
+
+### GitHub issues
+
+This script writes an issue and its comments to
+`sources/github/<owner>-<repo>/issue-<n>.md`, with the state, labels and
+assignees on their own lines so they can be quoted:
+
+```bash
+#!/usr/bin/env bash
+# Usage: snapshot_issue.sh OWNER/REPO NUMBER
+set -euo pipefail
+repo=$1; num=$2
+out=sources/github/${repo/\//-}/issue-$num.md
+mkdir -p "$(dirname "$out")"
+{
+  gh api "repos/$repo/issues/$num" --jq '"---\nsource_url: \(.html_url)\nretrieved: \(now|strftime("%Y-%m-%d"))\n---\n\n# \(.title) (#\(.number))\n\nstate: \(.state)\nlabels: \([.labels[].name]|join(", "))\nassignees: \([.assignees[].login]|join(", "))\n\n\(.body // "")\n"'
+  gh api "repos/$repo/issues/$num/comments?per_page=100" \
+    --jq '.[] | "\n---\n\n**\(.user.login)** commented on \(.created_at[0:10]):\n\n\(.body)\n"'
+} > "$out"
+echo "$out"
+```
+
+The result looks like this:
+
+```markdown
+---
+source_url: https://github.com/acme/disease-db/issues/234
+retrieved: 2026-11-30
+---
+
+# Load MONDO synonyms (#234)
+
+state: open
+labels: loader, blocked
+assignees: ann
+
+Load exact and related synonyms from MONDO into the synonym table.
+
+---
+
+**ann** commented on 2026-11-19:
+
+Blocked on the synonym-type schema change (#229).
+```
+
+### Counts and other GitHub metadata
+
+**Never let the agent count.** "37 open issues" doesn't appear in any document,
+so a script has to write it into one, and the agent then quotes it:
+
+```bash
+repo=acme/disease-db
+count() { gh api -X GET search/issues -f q="repo:$repo $1" --jq .total_count; }
+out=sources/metrics/$(date +%F)-github.md
+{
+  printf -- '---\ngenerated: %s\n---\n\n' "$(date -u +%FT%TZ)"
+  printf '# GitHub metrics for %s, %s\n\n' "$repo" "$(date +%F)"
+  printf 'Open issues: %s\n' "$(count 'is:issue is:open')"
+  printf 'Open pull requests: %s\n' "$(count 'is:pr is:open')"
+  printf 'Issues closed in November: %s\n' "$(count 'is:issue closed:2026-11-01..2026-11-30')"
+} > "$out"
+```
+
+Database statistics work the same way. A `db_stats.py` script writes
+`Diseases: 200`, and the report says
+`The database holds 200 diseases [source: file:sources/metrics/2026-11-30-db-stats.md "Diseases: 200"]`.
+
+### Web pages
+
+A `url:` reference works directly in a marker:
+
+```markdown
+The vendor's plan includes 10 seats [source: url:https://example.com/pricing "Team plan includes 10 seats"].
+```
+
+LRV caches the page it fetches in `cache_dir`, and that cached copy is your
+snapshot. For a page that changes often, save a copy under `sources/web/`
+instead and cite it with `file:`.
+
+### Alternative: GitHub issues fetched live
+
+An issue can also be fetched live as a [JSON API source](../how-to/add-reference-source.md),
+with no snapshot step. Put this in `.linkml-reference-validator-sources.yaml`:
+
+```yaml
+sources:
+  GHISSUE:
+    url_template: "https://api.github.com/repos/{id}"
+    fields:
+      title: "$.title"
+      content: "$.body"
+```
+
+Then cite, for example, `GHISSUE:acme/disease-db/issues/234`. This works
+today, with limits:
+
+- Only the title and body are read. A JSON API source fills `content` from one
+  JSONPath match, so labels, state and comments are left out. Several fields per
+  source is requested in
+  [linkml/linkml-reference-validator#179](https://github.com/linkml/linkml-reference-validator/issues/179).
+- A private repo needs `headers: {Authorization: "Bearer ${GITHUB_TOKEN}"}`.
+- Unlike `file:` content, the issue body is written to `cache_dir`. Don't commit
+  that cache for a private repo.
+- The check is not reproducible: next month the issue may say something else.
+
+For v1, use snapshots.
+
+## 3. Check the report
+
+Here is the agent's draft. Two of its claims are wrong:
+
+```markdown
+# Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-db-stats.md "Diseases: 200"].
+- Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acme-disease-db/issue-234.md "labels: loader, blocked"] because Ann is waiting for Bob to merge the synonym-type schema change [source: file:sources/meetings/2026-11-18-weekly-sync.md "Ann can't start the MONDO loader until Bob merges the schema change for synonym types"].
+- The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18-weekly-sync.md "slip the December release to 12 Dec"].
+
+## Risks
+
+- Bob expects to merge the schema change by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 20 Nov"].
+- Carla has already approved the loader PR [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
+- Loader work may slip into January [assessment].
+```
+
+The meeting notes it cites say:
+
+```markdown
+## Loader
+
+- Ann can't start the MONDO loader until Bob merges the schema change for
+  synonym types. Bob expects to merge it by 25 Nov.
+- Carla will review the loader PR once it exists.
+```
+
+Run `validate text-file` with a regex for the marker. The reference is capture
+group 1 and the excerpt is group 2:
+
+```bash
+linkml-reference-validator validate text-file reports/2026-11-monthly.md \
+  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
+  --ref-group 1 --text-group 2
+```
+
+Output (header trimmed):
+
+```text
+Found 6 match(es) to validate
+
+Line 5: - The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-d...
+  ✓ VALID: Supporting text validated successfully in file:sources/metrics/2026-11-30-db-stats.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acm...
+  ✓ VALID: Supporting text validated successfully in file:sources/github/acme-disease-db/issue-234.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acm...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 7: - The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 11: - Bob expects to merge the schema change by 20 Nov [source: file:sources/meeting...
+  ✗ INVALID: Text part not found as substring: 'Bob expects to merge it by 20 Nov'
+
+Line 12: - Carla has already approved the loader PR [source: file:sources/meetings/2026-1...
+  ✗ INVALID: Text part not found as substring: 'Carla approved the loader PR'
+
+============================================================
+Validation Summary:
+  Total validations: 6
+  Valid: 4
+  Invalid: 2
+  Errors: 2
+
+✗ Some validations failed
+```
+
+The exit status is 1. One failure is a misremembered date. The other is an
+approval that never happened: the notes say Carla *will* review the PR. If the
+agent cites a meeting that never took place, the file doesn't exist and LRV
+says so:
+
+```text
+  ✗ INVALID: Could not fetch reference: file:sources/meetings/2026-11-25-sync.md
+```
+
+The agent fixes each failure by going back to the source, never by editing the
+excerpt until it passes. Then it reruns the check:
+
+```text
+Validation Summary:
+  Total validations: 5
+  Valid: 5
+  Invalid: 0
+  Errors: 0
+
+✓ All validations passed!
+```
+
+## 4. What a pass means
+
+| Problem | Caught by |
+| --- | --- |
+| Invented excerpt, or an excerpt from a different file | LRV: `not found as substring` |
+| Wrong number, date or name inside the excerpt | LRV |
+| Cited source doesn't exist | LRV: `Could not fetch reference` |
+| Marker typo, an excerpt containing `"`, or a marker split across lines | Nothing: the regex skips it without a warning. See [the lint step](#5-the-regex-is-brittle-lint-for-it). |
+| Bullet with no marker at all | The lint step. In running prose, only the PM's review. |
+| Real excerpt, wrong claim | The PM's review |
+| The source itself is wrong or out of date | Nobody. The snapshot's `retrieved` date makes it visible. |
+
+The "real excerpt, wrong claim" row is the one to understand. This passes:
+
+```markdown
+- Bob will merge by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 25 Nov"].
+```
+
+LRV checked the excerpt, not the sentence before it. That gap is why step 4 is
+a human reading each claim beside its excerpt. An LLM check of whether the
+excerpt supports the claim could flag cases like this, but it would be a second
+probabilistic check, not a guarantee.
+
+LRV catches the failure that worries PMs most: a confident, specific statement
+with nothing behind it. What's left is a claim that misreads a real excerpt,
+and the PM can spot that by reading the two side by side.
+
+## 5. The regex is brittle: lint for it
+
+`validate text-file` reports on the markers it extracts and says nothing about
+the ones it doesn't. In a test file with 8 markers it found 5. These three were
+skipped without a warning:
+
+```markdown
+- Case typo [Source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
+- Inner quote [source: file:sources/github/acme-disease-db/issue-234.md "the "synonym-type" schema change"].
+- Hard wrapped [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla
+  approved the loader PR"].
+```
+
+Two of those three excerpts are false. So the regex check needs a companion
+that counts loose matches of `[source` against strict ones.
+
+**Proposed:** `report_claims.py`, a single script that lints markers, strips
+them, and builds a review table. It keeps its regex identical to the one passed
+to LRV:
+
+```python
+"""Lint, strip, or tabulate [source: ...] claim markers in a markdown report.
+
+Usage: python report_claims.py {lint|strip|review} REPORT.md
+"""
+import re
+import sys
+
+# Keep this identical to the --regex passed to `validate text-file`.
+CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
+LOOSE = re.compile(r"\[\s*sources?\b", re.IGNORECASE)
+ASSESSMENT = "[assessment]"
+BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+
+
+def lint(text: str) -> list[str]:
+    """Report markers the regex will skip, and bullets with no marker."""
+    problems = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        strict = len(CLAIM.findall(line))
+        loose = len(LOOSE.findall(line))
+        if loose > strict:
+            problems.append(f"line {n}: malformed [source: ...] marker (will not be checked)")
+        elif BULLET.match(line) and not strict and ASSESSMENT not in line:
+            problems.append(f"line {n}: bullet has no [source: ...] and no {ASSESSMENT}")
+    return problems
+
+
+def strip(text: str) -> str:
+    """Remove every marker and [assessment] tag, leaving the prose untouched."""
+    text = re.sub(r"[ \t]*" + CLAIM.pattern, "", text)
+    return re.sub(r"[ \t]*" + re.escape(ASSESSMENT), "", text)
+
+
+def review(text: str) -> str:
+    """One table row per marker: the claim it follows, and what it rests on."""
+    rows = ["| Line | Claim | Excerpt | Source |", "| --- | --- | --- | --- |"]
+    for n, line in enumerate(text.splitlines(), start=1):
+        start = 0
+        for m in CLAIM.finditer(line):
+            claim = strip(BULLET.sub("", line[start : m.start()])).strip()
+            cells = [str(n), claim, m.group(2), f"`{m.group(1)}`"]
+            rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+            start = m.end()
+    return "\n".join(rows) + "\n"
+
+
+if __name__ == "__main__":
+    mode, path = sys.argv[1], sys.argv[2]
+    text = open(path, encoding="utf-8").read()
+    problems = lint(text)
+    for p in problems:
+        print(f"{path}: {p}", file=sys.stderr)
+    if problems:
+        sys.exit(1)
+    if mode == "strip":
+        sys.stdout.write(strip(text))
+    elif mode == "review":
+        sys.stdout.write(review(text))
+```
+
+On the test file:
+
+```bash
+python report_claims.py lint reports/brittle.md
+```
+
+```text
+reports/brittle.md: line 6: malformed [source: ...] marker (will not be checked)
+reports/brittle.md: line 7: malformed [source: ...] marker (will not be checked)
+reports/brittle.md: line 8: malformed [source: ...] marker (will not be checked)
+```
+
+Wrap the two checks in one script that the agent runs before saying the report
+is done:
+
+```bash
+#!/usr/bin/env bash
+# scripts/check-report.sh REPORT.md
+set -euo pipefail
+python scripts/report_claims.py lint "$1"
+linkml-reference-validator validate text-file "$1" \
+  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
+  --ref-group 1 --text-group 2
+```
+
+## 6. Review and publish
+
+### Review table
+
+`review` mode gives the PM one row per claim to check by eye:
+
+| Line | Claim | Excerpt | Source |
+| --- | --- | --- | --- |
+| 5 | The database now holds 200 diseases | Diseases: 200 | `file:sources/metrics/2026-11-30-db-stats.md` |
+| 6 | Issue 234 (loading MONDO synonyms) is blocked | labels: loader, blocked | `file:sources/github/acme-disease-db/issue-234.md` |
+| 6 | because Ann is waiting for Bob to merge the synonym-type schema change | Ann can't start the MONDO loader until Bob merges the schema change for synonym types | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+| 7 | The December release moves to 12 Dec | slip the December release to 12 Dec | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+| 11 | Bob expects to merge the schema change by 25 Nov | Bob expects to merge it by 25 Nov | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+
+### Stakeholder copy
+
+The copy that goes out is the checked report with the markers removed, and
+nothing else changed:
+
+```bash
+python scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
+```
+
+```markdown
+# Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases.
+- Issue 234 (loading MONDO synonyms) is blocked because Ann is waiting for Bob to merge the synonym-type schema change.
+- The December release moves to 12 Dec.
+
+## Risks
+
+- Bob expects to merge the schema change by 25 Nov.
+- Loader work may slip into January.
+```
+
+**Use a script to strip, not the agent.** An agent asked to "tidy up the report
+for stakeholders" will also rephrase it, and can put back exactly the kind of
+claim you just checked. If the prose needs changing, change the checked report
+and run the check again.
+
+Other ways to publish, depending on the audience:
+
+- **Strip** (above), for external stakeholders.
+- **Footnotes**, for internal readers: replace each marker with `[^n]` and link
+  the footnote to the snapshot's `source_url`. **Proposed.**
+- **Keep the markers**, for the team, who may want to follow them.
+
+### A skill for the agent (Proposed)
+
+A skill puts the convention and the checks into one set of instructions the
+agent follows every month. A draft:
+
+```markdown
+---
+name: project-report-claims
+description: Draft, check and publish project status reports whose factual statements carry [source: ...] markers checked by linkml-reference-validator. Use when writing a weekly or monthly report from meeting notes, GitHub issues, Google Docs exports or metrics snapshots, or when preparing the stakeholder copy of such a report.
+---
+
+# Project report claims
+
+## Draft
+- Cite only files under sources/. If a fact's source isn't there, ask the PM
+  for a snapshot. Never cite a live document or your memory, and never write
+  files in sources/ yourself.
+- End every factual statement with [source: file:<path> "<excerpt>"]. Copy the
+  excerpt from the file; never paraphrase inside the quotes.
+- One marker per fact. A "because" sentence usually needs two.
+- Tag opinions, forecasts and recommendations with [assessment].
+- Keep each paragraph or bullet on one line.
+
+## Check
+Run scripts/check-report.sh <report>. For each failure, reopen the source and
+then fix the excerpt to the real wording, fix the claim to match the source,
+or delete the claim. Never edit a snapshot to make a check pass. Rerun until
+it passes.
+
+## Hand over
+Show the PM the output of `scripts/report_claims.py review <report>` and say
+how many claims were checked and how many statements are tagged [assessment].
+
+## Publish
+Only after the check passes and the PM has reviewed the table, run
+`scripts/report_claims.py strip <report> > <report-stem>.stakeholder.md`.
+Don't edit or rephrase the stripped copy. If the wording must change, change
+the checked report and check again.
+```
+
+## What LRV could add
+
+These would make the convention less fragile. None of them exist yet.
+
+- **A built-in claim syntax** (for example `validate markdown`) so users don't
+  have to write the regex. It could report malformed markers instead of
+  skipping them, accept markers that wrap across lines, and count coverage.
+- **A `gdoc:<docId>` reference prefix.** It would look for an exported snapshot
+  in a configured directory first, so v1 `file:sources/gdrive/<docId>--*.md`
+  citations can become `gdoc:<docId>` without changing anything else, and
+  optionally fetch through the Drive API.
+- **A `gh:owner/repo#234` reference prefix** that reads the body, comments,
+  labels and state as one text.
+- **Several fields per JSON API source**
+  ([linkml/linkml-reference-validator#179](https://github.com/linkml/linkml-reference-validator/issues/179)),
+  a lighter way to get the same result for GitHub and similar APIs.
+- **Working in Google Docs directly:** markers in the doc, exported and checked,
+  with failures posted back as comments on the doc.
+
+## See also
+
+- [Using Local Files and URLs](../how-to/use-local-files-and-urls.md)
+- [Editorial Conventions](../concepts/editorial-conventions.md)
+- [Adding a Custom Reference Source](../how-to/add-reference-source.md)
+- [`validate text-file`](../reference/cli.md#validate-text-file)

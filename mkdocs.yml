@@ -48,6 +48,8 @@ nav:
       - Adding a New Reference Source: how-to/add-reference-source.md
       - Skipping Unsupported References: how-to/skip-unsupported-references.md
       - Repairing Validation Errors: how-to/repair-validation-errors.md
+  - Use Cases:
+      - Fact-Checking Project Reports: use-cases/project-reports.md
   - Concepts:
       - How It Works: concepts/how-it-works.md
       - Content Types: concepts/content-types.md

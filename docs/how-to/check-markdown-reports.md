@@ -1,0 +1,443 @@
+# Checking a Markdown Report Against Local Sources
+
+This guide shows how to check the factual claims in a markdown report, such as a
+monthly status report, against markdown source files kept in the same project.
+Each claim quotes the source it came from, and `validate text-file` confirms the
+quote is really there.
+
+This is most useful when an agent drafts the report: an invented claim, a wrong
+date or a quote from the wrong file fails the check before the report goes out.
+For the background and the reasoning behind the conventions, see
+[Fact-Checking Project Reports](../use-cases/project-reports.md).
+
+This guide assumes every source is a local markdown file. Other kinds of
+source are covered under [Going further](#going-further).
+
+## Before you start
+
+You need:
+
+- LRV installed (`pip install linkml-reference-validator`), so that
+  `linkml-reference-validator --help` works
+- Python 3, for the small helper script in step 5
+- A project folder, ideally a git repository, that you run every command from
+
+## 1. Put your sources in one folder
+
+Keep everything a report may cite under `sources/`, and the reports themselves
+under `reports/`:
+
+```text
+my-project/
+├── sources/
+│   ├── meetings/2026-11-18-weekly-sync.md
+│   ├── issues/issue-234.md
+│   └── metrics/2026-11-30-db-stats.md
+├── reports/
+│   └── 2026-11-monthly.md
+└── scripts/
+```
+
+Any markdown or plain-text file works as a source: meeting notes, a decision
+log, a design doc, a copy of an issue, or numbers written out by a script. For
+example, `sources/meetings/2026-11-18-weekly-sync.md`:
+
+```markdown
+# Weekly sync, 18 Nov 2026
+
+Attendees: Ann, Bob, Carla
+
+## Loader
+
+- Ann can't start the MONDO loader until Bob merges the schema change for
+  synonym types. Bob expects to merge it by 25 Nov.
+- Carla will review the loader PR once it exists.
+
+## Release
+
+- Agreed to slip the December release to 12 Dec.
+```
+
+`sources/issues/issue-234.md`:
+
+```markdown
+# Load MONDO synonyms (#234)
+
+state: open
+labels: loader, blocked
+assignees: ann
+
+Load exact and related synonyms from MONDO into the synonym table.
+```
+
+`sources/metrics/2026-11-30-db-stats.md`:
+
+```markdown
+# Database statistics, 30 Nov 2026
+
+Diseases: 200
+Synonyms: 1,431
+Genes: 512
+```
+
+Three rules for this folder:
+
+- **Never let the agent write or edit files in `sources/`.** If it does, the
+  agent is checking its claims against its own writing. Sources come from
+  people, or from export scripts.
+- **Write numbers into a file with a script.** Don't let the agent count. A
+  claim like "200 diseases" should quote a file that a script generated.
+- **Don't edit a source to make a check pass.** If a source is wrong, fix it
+  for its own sake and record why.
+
+LRV reads `file:` references straight from disk and never copies them into its
+cache, so private notes stay in your project (see
+[Using Local Files](use-local-files-and-urls.md#local-files-are-not-cached)).
+
+## 2. Add a source marker to each claim
+
+In the report, follow each factual claim with a marker giving the file and the
+exact words the claim rests on:
+
+```text
+<claim> [source: file:<path> "<excerpt>"]
+```
+
+For example, `reports/2026-11-monthly.md`:
+
+```markdown
+# Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-db-stats.md "Diseases: 200"].
+- Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/issues/issue-234.md "labels: loader, blocked"] because Ann is waiting for Bob to merge the synonym-type schema change [source: file:sources/meetings/2026-11-18-weekly-sync.md "Ann can't start the MONDO loader until Bob merges the schema change for synonym types"].
+- The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18-weekly-sync.md "slip the December release to 12 Dec"].
+
+## Risks
+
+- Bob expects to merge the schema change by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 20 Nov"].
+- Carla has already approved the loader PR [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
+- Loader work may slip into January [assessment].
+```
+
+Two of these claims are wrong. Step 3 finds them.
+
+Follow these rules when writing markers:
+
+- **Start the path with `file:`** and write it relative to the project root.
+- **Copy the excerpt word for word**, in straight `"..."` or curly `“...”`
+  quotes. Differences in case, punctuation and spacing are ignored. You can use
+  `...` to skip words and `[...]` for an editorial note, as described in
+  [Editorial Conventions](../concepts/editorial-conventions.md).
+- **Don't put a double quote inside an excerpt.** Quote around it, or use `...`.
+- **Keep each marker on one line.** The check reads one line at a time, so
+  don't hard-wrap reports. With Prettier, set `proseWrap: never`.
+- **Use one marker per fact.** A "because" sentence usually needs two.
+- **Include the identifying words**: `"Diseases: 200"`, not `"200"`.
+- **Quote numbers as the source writes them**: `"Synonyms: 1,431"`, not
+  `"1431"`.
+- **Tag opinions and forecasts with `[assessment]`** instead of a source. The
+  check in step 5 then knows the statement was left unsourced on purpose.
+
+## 3. Run the check
+
+From the project root:
+
+```bash
+linkml-reference-validator validate text-file reports/2026-11-monthly.md \
+  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
+  --ref-group 1 --text-group 2
+```
+
+The regex finds each marker. Capture group 1 is the reference and group 2 is
+the excerpt. The output (header trimmed):
+
+```text
+Found 6 match(es) to validate
+
+Line 5: - The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-d...
+  ✓ VALID: Supporting text validated successfully in file:sources/metrics/2026-11-30-db-stats.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/issues/iss...
+  ✓ VALID: Supporting text validated successfully in file:sources/issues/issue-234.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/issues/iss...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 7: - The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 11: - Bob expects to merge the schema change by 20 Nov [source: file:sources/meeting...
+  ✗ INVALID: Text part not found as substring: 'Bob expects to merge it by 20 Nov'
+
+Line 12: - Carla has already approved the loader PR [source: file:sources/meetings/2026-1...
+  ✗ INVALID: Text part not found as substring: 'Carla approved the loader PR'
+
+============================================================
+Validation Summary:
+  Total validations: 6
+  Valid: 4
+  Invalid: 2
+  Errors: 2
+
+✗ Some validations failed
+```
+
+The command exits with status 0 when every marker it found passes, and 1
+otherwise.
+
+## 4. Fix the failures
+
+Fix a failure by going back to the source, never by editing the excerpt until
+it passes.
+
+| Message | Cause | What to do |
+| --- | --- | --- |
+| `Text part not found as substring: '...'` | The excerpt isn't in the file. | Reopen the source. Copy the real words into the excerpt, correct the claim to match, or delete the claim. |
+| `Text part occurs only inside longer words: '...'` | The excerpt starts or ends partway through a word or number, for example `"Open issues: 1"` against `Open issues: 12`. | Quote whole words and whole numbers. |
+| `Could not fetch reference: file:...`, after `File not found: ...` | The file doesn't exist at that path. | Fix the path, or run the command from the project root. If the cited file was never written, the claim has no source. |
+| `Could not fetch reference: sources/...`, after `No source found for reference type: ...` | The path has no `file:` prefix. | Add `file:`. |
+| `No matches found in file.` | The regex found no markers at all. | Check the marker syntax with step 5. This case exits with status 0, so it can look like a pass. |
+
+In the example, the meeting notes say Bob expects to merge "by 25 Nov", and
+that Carla "will review the loader PR once it exists". So correct the date in
+the claim and the excerpt, and delete the Carla claim. Then run the check
+again:
+
+```text
+Validation Summary:
+  Total validations: 5
+  Valid: 5
+  Invalid: 0
+  Errors: 0
+
+✓ All validations passed!
+```
+
+## 5. Catch markers the check skips
+
+The check only reports on markers its regex matches. A marker it doesn't match
+is skipped without a warning, so a false claim can get through. These three are
+all skipped:
+
+```markdown
+- [Source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"]
+- [source: file:sources/issues/issue-234.md "the "synonym-type" schema change"]
+- [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla
+  approved the loader PR"]
+```
+
+The first has a capital S, the second has a double quote inside the excerpt,
+and the third is split across two lines.
+
+Save this script as `scripts/report_claims.py`. Its `lint` mode finds markers
+the check would skip, and bullets that have neither a marker nor
+`[assessment]`. Its other two modes are used in steps 7 and 8.
+
+```python
+"""Lint, strip, or tabulate [source: ...] claim markers in a markdown report.
+
+Usage: python3 scripts/report_claims.py {lint|strip|review} REPORT.md
+"""
+import re
+import sys
+
+# Keep this identical to the --regex passed to `validate text-file`.
+CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
+LOOSE = re.compile(r"\[\s*sources?\b", re.IGNORECASE)
+ASSESSMENT = "[assessment]"
+BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+
+
+def lint(text: str) -> list[str]:
+    """Report markers the regex will skip, and bullets with no marker."""
+    problems = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        strict = len(CLAIM.findall(line))
+        loose = len(LOOSE.findall(line))
+        if loose > strict:
+            problems.append(f"line {n}: malformed [source: ...] marker (will not be checked)")
+        elif BULLET.match(line) and not strict and ASSESSMENT not in line:
+            problems.append(f"line {n}: bullet has no [source: ...] and no {ASSESSMENT}")
+    return problems
+
+
+def strip(text: str) -> str:
+    """Remove every marker and [assessment] tag, leaving the prose untouched."""
+    text = re.sub(r"[ \t]*" + CLAIM.pattern, "", text)
+    return re.sub(r"[ \t]*" + re.escape(ASSESSMENT), "", text)
+
+
+def review(text: str) -> str:
+    """One table row per marker: the claim it follows, and what it rests on."""
+    rows = ["| Line | Claim | Excerpt | Source |", "| --- | --- | --- | --- |"]
+    for n, line in enumerate(text.splitlines(), start=1):
+        start = 0
+        for m in CLAIM.finditer(line):
+            claim = strip(BULLET.sub("", line[start : m.start()])).strip()
+            cells = [str(n), claim, m.group(2), f"`{m.group(1)}`"]
+            rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+            start = m.end()
+    return "\n".join(rows) + "\n"
+
+
+if __name__ == "__main__":
+    mode, path = sys.argv[1], sys.argv[2]
+    text = open(path, encoding="utf-8").read()
+    problems = lint(text)
+    for p in problems:
+        print(f"{path}: {p}", file=sys.stderr)
+    if problems:
+        sys.exit(1)
+    if mode == "strip":
+        sys.stdout.write(strip(text))
+    elif mode == "review":
+        sys.stdout.write(review(text))
+```
+
+Run it on a report with those three markers:
+
+```bash
+python3 scripts/report_claims.py lint reports/skipped.md
+```
+
+```text
+reports/skipped.md: line 1: malformed [source: ...] marker (will not be checked)
+reports/skipped.md: line 2: malformed [source: ...] marker (will not be checked)
+reports/skipped.md: line 3: malformed [source: ...] marker (will not be checked)
+```
+
+It exits with status 1 when it finds a problem.
+
+## 6. Run both checks with one command
+
+Save this as `scripts/check-report.sh` and make it executable
+(`chmod +x scripts/check-report.sh`):
+
+```bash
+#!/usr/bin/env bash
+# Usage: scripts/check-report.sh reports/2026-11-monthly.md
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 scripts/report_claims.py lint "$1"
+linkml-reference-validator validate text-file "$1" \
+  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
+  --ref-group 1 --text-group 2
+```
+
+The script moves to the project root first, so the `file:` paths resolve
+wherever it's called from. Give it a report path relative to the project root,
+or an absolute one:
+
+```bash
+scripts/check-report.sh reports/2026-11-monthly.md
+```
+
+It exits with status 0 only when the lint and the check both pass.
+
+## 7. Review each claim beside its excerpt
+
+A pass means every excerpt is in its source. It doesn't mean every claim
+follows from its excerpt. This passes, because the excerpt is real:
+
+```markdown
+- Bob will merge by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 25 Nov"].
+```
+
+So before sending, someone reads each claim beside its excerpt. The `review`
+mode lists them:
+
+```bash
+python3 scripts/report_claims.py review reports/2026-11-monthly.md
+```
+
+| Line | Claim | Excerpt | Source |
+| --- | --- | --- | --- |
+| 5 | The database now holds 200 diseases | Diseases: 200 | `file:sources/metrics/2026-11-30-db-stats.md` |
+| 6 | Issue 234 (loading MONDO synonyms) is blocked | labels: loader, blocked | `file:sources/issues/issue-234.md` |
+| 6 | because Ann is waiting for Bob to merge the synonym-type schema change | Ann can't start the MONDO loader until Bob merges the schema change for synonym types | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+| 7 | The December release moves to 12 Dec | slip the December release to 12 Dec | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+| 11 | Bob expects to merge the schema change by 25 Nov | Bob expects to merge it by 25 Nov | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+
+This takes far less time than rereading the sources.
+
+## 8. Make the copy to send
+
+Strip the markers with the script:
+
+```bash
+python3 scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
+```
+
+```markdown
+# Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases.
+- Issue 234 (loading MONDO synonyms) is blocked because Ann is waiting for Bob to merge the synonym-type schema change.
+- The December release moves to 12 Dec.
+
+## Risks
+
+- Bob expects to merge the schema change by 25 Nov.
+- Loader work may slip into January.
+```
+
+Only the markers are removed, so the copy says exactly what was checked. Don't
+ask an agent to tidy or reword it: that can put back the kind of claim you just
+removed. To change the wording, edit the checked report, run steps 6 to 8
+again, and strip it again.
+
+## Let the agent run the steps
+
+Nobody needs to remember these commands.
+
+- **A skill** tells the agent to add markers while drafting, run
+  `scripts/check-report.sh`, fix failures from the sources, show the review
+  table, and strip the markers only after the check passes. The PM just asks it
+  to "check the November report". See the
+  [draft skill](../use-cases/project-reports.md#a-skill-for-the-agent-proposed).
+- **A Claude Code hook** runs `scripts/check-report.sh` every time the agent
+  writes or edits a file in `reports/`, and hands any failures back to the
+  agent. The agent can't skip a hook. See
+  [Run it automatically with a Claude Code hook](../use-cases/project-reports.md#run-it-automatically-with-a-claude-code-hook).
+
+## Going further
+
+Some of these work today and some are proposals. All of them reduce the manual
+work of keeping sources in `sources/`.
+
+**Web pages (works today).** A marker can cite a public page with `url:`, for
+example `[source: url:https://example.com/pricing "Team plan includes 10 seats"]`.
+LRV fetches the page and caches it in `cache_dir`. See
+[Validating URLs](validate-urls.md).
+
+**Google Docs (clunky today).** Download a doc with **File → Download →
+Markdown (.md)** into `sources/`, named after the document ID in its URL, and
+cite that file. Exporting every doc every month is tedious. A proposed
+`gdrive:<fileId>` prefix, with a tab name for a Sheet, would let a marker name
+the document directly and have LRV fetch it.
+
+**GitHub issues (partly possible today).** Save an issue as markdown with a
+`gh api` script, as shown in
+[Fact-Checking Project Reports](../use-cases/project-reports.md#github-issues).
+Or define a `GHISSUE` [JSON API source](add-reference-source.md) to fetch an
+issue live, which reads only its title and body. A proposed
+`gh:owner/repo#234` prefix would read the body, comments, labels and state
+together.
+
+**A built-in claim syntax (proposed).** A command such as `validate markdown`
+could recognize the marker itself, so no one writes a regex. It could also
+report malformed markers instead of skipping them, accept markers that wrap
+across lines, and perhaps accept an HTML span form. See
+[Why a regex, and what else is possible](../use-cases/project-reports.md#why-a-regex-and-what-else-is-possible).
+
+## See also
+
+- [Fact-Checking Project Reports](../use-cases/project-reports.md): the use
+  case and the reasoning behind these conventions
+- [Using Local Files and URLs](use-local-files-and-urls.md)
+- [Editorial Conventions](../concepts/editorial-conventions.md)
+- [`validate text-file`](../reference/cli.md#validate-text-file)

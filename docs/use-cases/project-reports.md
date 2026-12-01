@@ -12,6 +12,9 @@ output shown comes from running the current CLI on the files shown. Parts that
 LRV doesn't provide yet, such as the helper script and the skill, are marked
 **Proposed**.
 
+For step-by-step instructions that use only local markdown files, see
+[Checking a Markdown Report Against Local Sources](../how-to/check-markdown-reports.md).
+
 ## The problem
 
 Each month the PM asks an agent to read the meeting notes, the shared Google

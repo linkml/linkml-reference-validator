@@ -42,6 +42,7 @@ nav:
       - Validating Wikipedia Articles: how-to/validate-wikipedia.md
       - Validating Reference Titles: how-to/validate-titles.md
       - Using Local Files and URLs: how-to/use-local-files-and-urls.md
+      - Checking Markdown Reports: how-to/check-markdown-reports.md
       - Fetching Full Text and PDFs: how-to/fetch-full-text-and-pdfs.md
       - Using Signed Excerpts: how-to/use-signed-excerpts.md
       - Exporting a Cache to Zotero: how-to/export-cache-to-zotero.md

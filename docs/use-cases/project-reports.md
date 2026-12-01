@@ -187,6 +187,10 @@ To automate this, export through the Google Drive API, which can export a Doc
 as Markdown. Whichever way you export, the export tool must write the file, not
 the agent.
 
+This is clunky: one export per doc, every month. It should be easy to teach LRV
+a convention so a marker names the file directly, such as `gdrive:<fileId>` for
+a Doc, plus a tab for a Sheet. See [What LRV could add](#what-lrv-could-add).
+
 ### GitHub issues
 
 This script writes an issue and its comments to
@@ -294,6 +298,12 @@ today, with limits:
 For v1, use snapshots.
 
 ## 3. Check the report
+
+**The PM doesn't type any of this.** They ask the agent to "check the November
+report", and the [skill](#a-skill-for-the-agent-proposed) runs the commands. Or
+a [Claude Code hook](#run-it-automatically-with-a-claude-code-hook) runs the
+check every time the agent writes or edits a report, whether anyone asked or
+not. The commands are here so you can see what runs.
 
 Here is the agent's draft. Two of its claims are wrong:
 
@@ -520,6 +530,47 @@ linkml-reference-validator validate text-file "$1" \
   --ref-group 1 --text-group 2
 ```
 
+### Run it automatically with a Claude Code hook
+
+A Claude Code hook is a command that Claude Code itself runs at a fixed point,
+such as after every file edit. The agent can't forget or skip it, as it might a
+step in a skill. This hook checks a report each time the agent writes or edits
+one. When the check fails, the hook exits with status 2, and Claude Code passes
+the failures back to the agent to fix. In `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/check-report-hook.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+#!/usr/bin/env bash
+# scripts/check-report-hook.sh: check a report whenever the agent writes or edits one.
+cd "${CLAUDE_PROJECT_DIR:-.}"
+f=$(jq -r '.tool_input.file_path // empty')
+case "$f" in
+  *.stakeholder.md) exit 0 ;;
+  */reports/*.md | reports/*.md) ;;
+  *) exit 0 ;;
+esac
+scripts/check-report.sh "$f" >&2 || exit 2
+```
+
+Tried on the example files: it exits 2 with the failures for the draft and for
+the file with malformed markers, and exits 0 for the fixed report and for files
+outside `reports/`. A Stop hook, which runs when the agent tries to finish, can
+act as a final gate in the same way.
+
 ## 6. Review and publish
 
 ### Review table
@@ -573,7 +624,9 @@ Other ways to publish, depending on the audience:
 ### A skill for the agent (Proposed)
 
 A skill puts the convention and the checks into one set of instructions the
-agent follows every month. A draft:
+agent follows every month. With it, the PM works in plain words ("draft the
+November report", "check it", "make the stakeholder copy") and never types a
+command. A draft:
 
 ```markdown
 ---
@@ -619,10 +672,14 @@ These would make the convention less fragile. None of them exist yet.
   skipping them, accept markers that wrap across lines, and count coverage. It
   could accept the bracket marker, the
   [span form](#why-a-regex-and-what-else-is-possible), or both.
-- **A `gdoc:<docId>` reference prefix.** It would look for an exported snapshot
-  in a configured directory first, so v1 `file:sources/gdrive/<docId>--*.md`
-  citations can become `gdoc:<docId>` without changing anything else, and
-  optionally fetch through the Drive API.
+- **A `gdrive:` reference prefix**: `gdrive:<fileId>` for a Doc, and something
+  like `gdrive:<fileId>#<tab>` for one tab of a Sheet. It would look for an
+  exported snapshot in a configured directory first, so v1
+  `file:sources/gdrive/<fileId>--*.md` citations can switch over without other
+  changes. Otherwise it would fetch the text itself, as Markdown for a Doc and
+  as rows for a Sheet tab, which removes the manual export. It's a small source
+  plugin of the kind LRV already has for DOIs and URLs. Tab names would need a
+  form without spaces to fit in a marker.
 - **A `gh:owner/repo#234` reference prefix** that reads the body, comments,
   labels and state as one text.
 - **Several fields per JSON API source**

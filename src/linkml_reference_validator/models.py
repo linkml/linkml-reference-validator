@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+import re
 import string
 from typing import Optional, Union
 
@@ -1055,6 +1056,27 @@ def template_problem(
     return None
 
 
+def _page_url_problem(url_template: str) -> Optional[str]:
+    """Why a page ``url_template`` can't be used, or None: it must be an http(s)
+    address whose host is fixed, so an id can't point the source elsewhere.
+
+    Examples:
+        >>> _page_url_problem("https://www.ecfr.gov/x?section={id}") is None
+        True
+        >>> _page_url_problem("{id}")
+        'must start with http:// or https://'
+        >>> _page_url_problem("https://{id}.example.org/")
+        'puts a placeholder in the host; only the path and query may vary'
+    """
+    scheme, separator, rest = url_template.partition("://")
+    if not separator or scheme.lower() not in ("http", "https"):
+        return "must start with http:// or https://"
+    host = re.split(r"[/?#]", rest, maxsplit=1)[0]
+    if "{" in host or not host:
+        return "puts a placeholder in the host; only the path and query may vary"
+    return None
+
+
 @dataclass
 class PageSourceConfig:
     """Configuration for a reference source that fetches an HTML or XML page.
@@ -1104,6 +1126,8 @@ class PageSourceConfig:
             if not isinstance(value, str):
                 raise ValueError(f"page source {self.prefix!r}: {key} must be a string")
             problem = template_problem(value, require_id=key == "url_template")
+            if problem is None and key == "url_template":
+                problem = _page_url_problem(value)
             if problem:
                 raise ValueError(f"page source {self.prefix!r}: {key} {problem}")
 

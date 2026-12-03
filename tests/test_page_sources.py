@@ -45,7 +45,10 @@ from linkml_reference_validator.validation.supporting_text_validator import (
 )
 
 RENDERER = (
-    Path(__file__).parent / "fixtures" / "page_sources" / "ecfr_renderer_21_cfr_872.3275.html"
+    Path(__file__).parent
+    / "fixtures"
+    / "page_sources"
+    / "ecfr_renderer_21_cfr_872.3275.html"
 ).read_bytes()
 TEMPLATE = "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?section={id}"
 CFR_URL = TEMPLATE.format(id="872.3275")
@@ -115,12 +118,34 @@ def test_a_json_source_is_unchanged(fmt):
     [
         ({"format": "pdf", "url_template": "https://x/{id}"}, "format"),
         ({"format": "html"}, "url_template"),
-        ({"format": "html", "url_template": "https://x/{id}", "headers": {"A": "b"}}, "headers"),
-        ({"format": "html", "url_template": "https://x/{id}", "fields": {"title": "$.t"}}, "fields"),
-        ({"format": "html", "url_template": "https://x?part={part}&section={id}"}, "part"),
-        ({"format": "xml", "url_template": "https://x/{id}", "title": "Sec. {section}"}, "section"),
+        (
+            {"format": "html", "url_template": "https://x/{id}", "headers": {"A": "b"}},
+            "headers",
+        ),
+        (
+            {
+                "format": "html",
+                "url_template": "https://x/{id}",
+                "fields": {"title": "$.t"},
+            },
+            "fields",
+        ),
+        (
+            {"format": "html", "url_template": "https://x?part={part}&section={id}"},
+            "part",
+        ),
+        (
+            {
+                "format": "xml",
+                "url_template": "https://x/{id}",
+                "title": "Sec. {section}",
+            },
+            "section",
+        ),
         ({"format": "html", "url_template": "https://x/{id"}, "url_template"),
         ({"format": "html", "url_template": "https://x/fixed-page"}, "{id}"),
+        ({"format": "html", "url_template": "{id}"}, "http"),
+        ({"format": "html", "url_template": "https://{id}/page"}, "host"),
     ],
     ids=[
         "unknown-format",
@@ -131,12 +156,32 @@ def test_a_json_source_is_unchanged(fmt):
         "title-placeholder",
         "broken-template",
         "template-without-id",
+        "id-is-the-whole-url",
+        "id-in-the-host",
     ],
 )
 def test_a_malformed_page_source_is_skipped(data, problem, caplog):
     assert _parse_source_config("X", data) is None
     assert "X" in caplog.text
     assert problem in caplog.text
+
+
+@pytest.mark.parametrize("fmt", ["HTML", "Html", "XML"])
+def test_the_format_is_read_without_regard_to_case(fmt):
+    parsed = _parse_source_config(
+        "X", {"format": fmt, "url_template": "https://x/{id}"}
+    )
+    assert isinstance(parsed, PageSourceConfig)
+    assert parsed.format == fmt.lower()
+
+
+def test_json_in_capitals_is_still_json():
+    data = {
+        "format": "JSON",
+        "url_template": "https://x/{id}",
+        "fields": {"title": "$.t"},
+    }
+    assert isinstance(_parse_source_config("X", data), JSONAPISourceConfig)
 
 
 def test_a_page_config_built_in_code_is_checked_too():
@@ -165,15 +210,40 @@ def test_the_section_is_cited_by_its_short_id(cfr_config, config):
     assert reference.full_text_url == CFR_URL
 
 
+@pytest.mark.parametrize(
+    "identifier, expected",
+    [
+        ("872.3275", "https://x/s?section=872.3275"),
+        ("872.3275&part=1", "https://x/s?section=872.3275%26part%3D1"),
+        ("872.3275#x", "https://x/s?section=872.3275%23x"),
+        ("a b", "https://x/s?section=a%20b"),
+        ("a/b:c", "https://x/s?section=a/b:c"),
+    ],
+)
+def test_the_id_cannot_change_the_rest_of_the_url(identifier, expected):
+    """An id is URL-encoded, so it fills its own place and cannot add a query
+    parameter or a fragment. ``/`` and ``:`` are kept for path-like ids."""
+    source = PageSource(
+        PageSourceConfig(
+            prefix="X", url_template="https://x/s?section={id}", format="html"
+        )
+    )
+    assert source.url_for(identifier) == expected
+
+
 def test_a_quote_across_an_inline_tag_matches(cfr_config, config):
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, RENDERER)
         reference = PageSource(cfr_config).fetch("872.3275", config)
-    assert SupportingTextValidator(config).find_text_in_reference(QUOTE, reference).found
+    assert (
+        SupportingTextValidator(config).find_text_in_reference(QUOTE, reference).found
+    )
 
 
 def test_without_a_title_template_the_url_is_the_title(config):
-    source = PageSource(PageSourceConfig(prefix="CFR", url_template=TEMPLATE, format="html"))
+    source = PageSource(
+        PageSourceConfig(prefix="CFR", url_template=TEMPLATE, format="html")
+    )
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, RENDERER)
         reference = source.fetch("872.3275", config)
@@ -181,9 +251,14 @@ def test_without_a_title_template_the_url_is_the_title(config):
 
 
 def test_a_page_title_is_used_when_there_is_no_template(config):
-    source = PageSource(PageSourceConfig(prefix="P", url_template="https://x/{id}", format="html"))
+    source = PageSource(
+        PageSourceConfig(prefix="P", url_template="https://x/{id}", format="html")
+    )
     with patch(ACQUIRER) as MockAcquirer:
-        _serve(MockAcquirer, b"<html><head><title>Real</title></head><body><p>Hi</p></body></html>")
+        _serve(
+            MockAcquirer,
+            b"<html><head><title>Real</title></head><body><p>Hi</p></body></html>",
+        )
         reference = source.fetch("1", config)
     assert reference.title == "Real"
 
@@ -191,14 +266,26 @@ def test_a_page_title_is_used_when_there_is_no_template(config):
 @pytest.mark.parametrize(
     "fmt, body, expected",
     [
-        ("xml", b"<DIV8><P>(a) <I>Identification.</I> Zinc</P></DIV8>", "(a) Identification. Zinc"),
-        ("html", b"<div><p>(a) <i>Identification.</i> Zinc</p></div>", "(a) Identification. Zinc"),
+        (
+            "xml",
+            b"<DIV8><P>(a) <I>Identification.</I> Zinc</P></DIV8>",
+            "(a) Identification. Zinc",
+        ),
+        (
+            "html",
+            b"<div><p>(a) <i>Identification.</i> Zinc</p></div>",
+            "(a) Identification. Zinc",
+        ),
     ],
 )
-def test_the_declared_format_decides_an_unlabelled_response(config, fmt, body, expected):
+def test_the_declared_format_decides_an_unlabelled_response(
+    config, fmt, body, expected
+):
     """A body served as text/plain, with no declaration or doctype to sniff,
     is read as the source's declared format; url: would store it as fetched."""
-    source = PageSource(PageSourceConfig(prefix="P", url_template="https://x/{id}", format=fmt))
+    source = PageSource(
+        PageSourceConfig(prefix="P", url_template="https://x/{id}", format=fmt)
+    )
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, body, "text/plain")
         reference = source.fetch("1", config)
@@ -207,7 +294,9 @@ def test_the_declared_format_decides_an_unlabelled_response(config, fmt, body, e
 
 def test_what_the_response_says_beats_the_declared_format(config):
     """Declared xml, served an HTML page: it is read as HTML, so its script goes."""
-    source = PageSource(PageSourceConfig(prefix="P", url_template="https://x/{id}", format="xml"))
+    source = PageSource(
+        PageSourceConfig(prefix="P", url_template="https://x/{id}", format="xml")
+    )
     body = b"<!DOCTYPE html><html><body><p>Text</p><script>k=1</script></body></html>"
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, body, "text/html")
@@ -226,7 +315,9 @@ def test_a_refused_or_failed_download_is_a_failed_fetch(cfr_config, config):
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, None)
         assert PageSource(cfr_config).fetch("872.3275", config) is None
-        MockAcquirer.return_value.fetch_bytes.side_effect = requests.ConnectionError("offline")
+        MockAcquirer.return_value.fetch_bytes.side_effect = requests.ConnectionError(
+            "offline"
+        )
         assert PageSource(cfr_config).fetch("872.3275", config) is None
 
 
@@ -251,7 +342,9 @@ def test_the_more_specific_file_wins_whatever_its_format(tmp_path, monkeypatch, 
     monkeypatch.chdir(tmp_path)
     page = f'    CFR:\n      format: html\n      url_template: "{TEMPLATE}"\n'
     json_source = '    CFR:\n      url_template: "https://x/{id}"\n      fields:\n        title: "$.t"\n'
-    main_body, file_body = (json_source, page) if winner == "page" else (page, json_source)
+    main_body, file_body = (
+        (json_source, page) if winner == "page" else (page, json_source)
+    )
     main = tmp_path / "config.yaml"
     main.write_text("sources:\n" + main_body.replace("    ", "  ", 1))
     dedicated = tmp_path / "sources.yaml"
@@ -273,7 +366,9 @@ def test_the_more_specific_file_wins_whatever_its_format(tmp_path, monkeypatch, 
 # --- Through the fetcher, the cache and the validator ------------------------
 
 
-def test_a_cached_section_validates_without_the_network(tmp_path, config, restore_registry, monkeypatch):
+def test_a_cached_section_validates_without_the_network(
+    tmp_path, config, restore_registry, monkeypatch
+):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
     (tmp_path / "sources.yaml").write_text(CFR_YAML)
@@ -290,6 +385,53 @@ def test_a_cached_section_validates_without_the_network(tmp_path, config, restor
     assert SupportingTextValidator(config).find_text_in_reference(QUOTE, reloaded).found
     written = next((config.cache_dir).glob("*.md")).read_text()
     assert f"url_source_version: {URL_SOURCE_CACHE_VERSION}" in written
+
+
+def test_a_space_after_the_prefix_is_cached_under_the_colon_form(
+    tmp_path, config, restore_registry, monkeypatch
+):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sources.yaml").write_text(CFR_YAML)
+    register_custom_sources(sources_file=tmp_path / "sources.yaml")
+
+    with patch(ACQUIRER) as MockAcquirer:
+        _serve(MockAcquirer, RENDERER)
+        reference = ReferenceFetcher(config).fetch("CFR 872.3275")
+        requested = MockAcquirer.return_value.fetch_bytes.call_args.args[0]
+
+    assert requested == CFR_URL
+    assert reference is not None
+    assert reference.reference_id == "CFR:872.3275"
+    assert reference.title == "21 CFR 872.3275"
+
+
+def test_a_pdf_answer_is_cached_as_a_pdf_without_the_url_stamp(
+    tmp_path, config, restore_registry, monkeypatch
+):
+    """If the page URL answers with a PDF, the entry is a PDF (as for url:),
+    named by the title template, and carries no url_source_version stamp."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sources.yaml").write_text(CFR_YAML)
+    register_custom_sources(sources_file=tmp_path / "sources.yaml")
+
+    with (
+        patch(ACQUIRER) as MockAcquirer,
+        patch(
+            "linkml_reference_validator.etl.sources.url.PDFExtractor.read_text",
+            return_value="Dental cement. Classification. Class II.",
+        ),
+    ):
+        _serve(MockAcquirer, b"%PDF-1.4 stand-in", "application/pdf")
+        reference = ReferenceFetcher(config).fetch("CFR:872.3275")
+
+    assert reference is not None
+    assert reference.content_type == "full_text_pdf"
+    assert reference.title == "21 CFR 872.3275"
+    assert reference.full_text_url == CFR_URL
+    written = next(config.cache_dir.glob("*.md")).read_text()
+    assert "url_source_version" not in written
 
 
 def test_an_unstamped_page_entry_is_stale():
@@ -309,5 +451,8 @@ def test_an_unstamped_page_entry_is_stale():
         """
     )
     assert ReferenceFetcher._is_stale_cache_entry(entry)
-    stamped = entry.replace("content_type: url", f"url_source_version: {URL_SOURCE_CACHE_VERSION}\ncontent_type: url")
+    stamped = entry.replace(
+        "content_type: url",
+        f"url_source_version: {URL_SOURCE_CACHE_VERSION}\ncontent_type: url",
+    )
     assert not ReferenceFetcher._is_stale_cache_entry(stamped)

@@ -21,6 +21,7 @@ Examples:
 import logging
 import re
 from typing import Optional
+from urllib.parse import quote
 
 from linkml_reference_validator.etl.sources.base import (
     ReferenceSource,
@@ -62,13 +63,25 @@ class PageSource:
 
     def can_handle(self, reference_id: str) -> bool:
         """Match the configured prefix, or a bare id matching an ``id_patterns`` entry."""
-        if re.match(rf"^{re.escape(self._config.prefix)}[:\s]", reference_id, re.IGNORECASE):
+        if re.match(
+            rf"^{re.escape(self._config.prefix)}[:\s]", reference_id, re.IGNORECASE
+        ):
             return True
         return any(compiled.match(reference_id) for compiled in self._compiled_patterns)
 
     def url_for(self, identifier: str) -> str:
-        """The page URL for an identifier, from ``url_template``."""
-        return self._config.url_template.format(id=identifier)
+        """The page URL for an identifier, from ``url_template``.
+
+        The id is URL-encoded, keeping ``/`` and ``:`` for path-like ids, so it
+        can't add a query parameter or a fragment of its own.
+
+        Examples:
+            >>> from linkml_reference_validator.models import PageSourceConfig
+            >>> PageSource(PageSourceConfig(prefix="X", url_template="https://x/s?section={id}",
+            ...     format="html")).url_for("872.3275&part=1")
+            'https://x/s?section=872.3275%26part%3D1'
+        """
+        return self._config.url_template.format(id=quote(identifier, safe="/:"))
 
     def fetch(
         self, identifier: str, config: ReferenceValidationConfig

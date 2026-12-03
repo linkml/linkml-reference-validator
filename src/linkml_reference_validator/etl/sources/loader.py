@@ -231,6 +231,8 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[SourceConfig]:
         return None
 
     source_format = data.get("format", "json")
+    if isinstance(source_format, str):
+        source_format = source_format.lower()
     if source_format != "json":
         return _parse_page_source_config(prefix, data, source_format)
 
@@ -269,7 +271,6 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[SourceConfig]:
     except ValueError as e:
         logger.warning(f"{e}; source skipped")
         return None
-
 
 
 def _parse_page_source_config(

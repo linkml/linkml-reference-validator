@@ -248,12 +248,17 @@ validates, though the page sets `Identification.` in italics.
   bytes say neither, such as XML served as `text/plain` with no `<?xml`
   declaration. A response that does say what it is (`text/html`, an XML
   declaration, a doctype) is read as what it says, whichever format you
-  declared. `html` and `xml` are the only page formats.
+  declared. `html` and `xml` are the only page formats; case doesn't matter.
 - **`title`** is a template with `{id}`. Without it, the title is the page's
-  `citation_title` or `<title>`, and otherwise its URL, as for `url:`.
+  `citation_title` or `<title>`, and otherwise its URL, as for `url:`. To
+  put a literal brace in a title, double it: `{{` or `}}`.
 - **Only `{id}`** is filled in, in both templates, and `url_template` must
   use it. A source whose template names any other placeholder, or whose URL
   has no `{id}`, is skipped with a warning.
+- **The host is fixed.** `url_template` must start with `http://` or
+  `https://`, and `{id}` may only appear in the path or the query. The id is
+  URL-encoded (keeping `/` and `:`), so `CFR:872.3275&part=1` asks for that
+  odd section rather than adding a `part` parameter.
 - **`id_patterns`** works as for JSON sources.
 - **Not taken:** `fields`, `headers`, `store_raw_response` and `content_type`
   belong to JSON sources. A page source that sets one is skipped with a

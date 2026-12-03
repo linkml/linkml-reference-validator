@@ -93,7 +93,33 @@ class URLSource(ReferenceSource):
             >>> # ref = source.fetch("https://example.com", config)
         """
         url = identifier.strip()
+        return self.read_url(url, f"url:{url}", config)
 
+    def read_url(
+        self,
+        url: str,
+        reference_id: str,
+        config: ReferenceValidationConfig,
+        *,
+        declared_format: Optional[str] = None,
+    ) -> Optional[ReferenceContent]:
+        """Download ``url`` and read it as a ``url:`` page, under ``reference_id``.
+
+        Shared with configured page sources (see
+        :class:`~linkml_reference_validator.etl.sources.page.PageSource`), which
+        cite a page by a short identifier rather than its URL.
+
+        Args:
+            url: The address to download.
+            reference_id: The id the reference is cached under.
+            config: Configuration including rate limiting.
+            declared_format: ``"html"`` or ``"xml"``: how to read a response
+                whose content type and leading bytes say neither. What the
+                response says about itself still wins.
+
+        Returns:
+            ReferenceContent if successful, None otherwise
+        """
         # Stream through ContentAcquirer so the size cap, rate-limit delay, and
         # User-Agent are applied uniformly. A url: pointing at a large PDF would
         # otherwise be buffered entirely into memory by a plain requests.get.
@@ -120,7 +146,7 @@ class URLSource(ReferenceSource):
                 logger.warning(f"Failed to fetch {url}: the PDF cannot be read ({e})")
                 return None
             return ReferenceContent(
-                reference_id=f"url:{url}",
+                reference_id=reference_id,
                 title=self._recover_pdf_title(url, data, config),
                 content=text,
                 content_type="full_text_pdf" if text else "unavailable",
@@ -136,7 +162,7 @@ class URLSource(ReferenceSource):
             return None
         # Before flattening: citation_title lives in a <meta> attribute.
         title = self._extract_title(content, url)
-        markup = self._markup_format(data, content_type_header)
+        markup = self._markup_format(data, content_type_header, declared=declared_format)
         if markup == "html":
             content = html_to_text(content)
         elif markup == "xml":
@@ -148,7 +174,7 @@ class URLSource(ReferenceSource):
             content = article or xml_to_text(data) or content
 
         return ReferenceContent(
-            reference_id=f"url:{url}",
+            reference_id=reference_id,
             title=title,
             content=content,
             content_type="url",
@@ -259,7 +285,9 @@ class URLSource(ReferenceSource):
         return root is not None and root.rpartition(b":")[2] in JATS_ROOTS
 
     @classmethod
-    def _markup_format(cls, data: bytes, content_type: str) -> Optional[str]:
+    def _markup_format(
+        cls, data: bytes, content_type: str, *, declared: Optional[str] = None
+    ) -> Optional[str]:
         """Say whether a body is to be flattened as ``"html"`` or ``"xml"``, or neither.
 
         HTML wins: an XHTML page is HTML whether it is served as
@@ -287,6 +315,10 @@ class URLSource(ReferenceSource):
             True
             >>> URLSource._markup_format(b"plain words", "text/plain") is None
             True
+            >>> URLSource._markup_format(b"<DIV8><P>x</P></DIV8>", "text/plain", declared="xml")
+            'xml'
+            >>> URLSource._markup_format(b"<svg/>", "image/svg+xml", declared="xml") is None
+            True
         """
         if "html" in content_type or cls._looks_like_html(data):
             return "html"
@@ -297,7 +329,9 @@ class URLSource(ReferenceSource):
         subtype = content_type.split(";", 1)[0].strip().rpartition("/")[2]
         if subtype == "xml" or subtype.endswith("+xml") or sniffed == "xml":
             return "html" if root_element(data) == b"html" else "xml"
-        return None
+        # Nothing in the response says what it is: a configured page source's
+        # declared format decides. url: declares none, so stores it as fetched.
+        return declared
 
     @staticmethod
     def _looks_like_html(data: bytes) -> bool:

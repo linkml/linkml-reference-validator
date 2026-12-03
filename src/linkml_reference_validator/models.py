@@ -1,5 +1,7 @@
 """Data models and configuration for linkml-reference-validator."""
 
+import re
+import string
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -1015,6 +1017,129 @@ class JSONAPISourceConfig:
                 f"JSON API source {self.prefix!r}: content_type {self.content_type!r} is not "
                 f"one of {', '.join(JSON_API_CONTENT_TYPES)}"
             )
+
+
+#: The ``format`` values of a page source: the response is read as ``url:``
+#: reads it, and this is what an unlabelled response is taken to be.
+PAGE_SOURCE_FORMATS = ("html", "xml")
+
+
+def template_problem(
+    template: str, allowed: tuple[str, ...] = ("id",), *, require_id: bool = False
+) -> Optional[str]:
+    """Say what is wrong with a ``str.format`` template, or None when it only uses ``allowed``.
+
+    With ``require_id``, the template must also use ``{id}``: a URL template
+    without it would fetch the same page for every identifier.
+
+    Examples:
+        >>> template_problem("https://x/{id}") is None
+        True
+        >>> template_problem("https://x/fixed", require_id=True)
+        'does not use {id}, so every id would fetch the same page'
+        >>> template_problem("21 CFR") is None
+        True
+        >>> template_problem("https://x?part={part}&section={id}")
+        'uses {part}; only {id} is filled in'
+        >>> template_problem("https://x/{id")
+        "is not a valid template (expected '}' before end of string)"
+    """
+    try:  # parsing is the only way to know a template is well formed
+        names = [name for _, name, _, _ in string.Formatter().parse(template) if name is not None]
+    except ValueError as e:
+        return f"is not a valid template ({e})"
+    for name in names:
+        if name not in allowed:
+            return f"uses {{{name}}}; only {', '.join('{' + a + '}' for a in allowed)} is filled in"
+    if require_id and "id" not in names:
+        return "does not use {id}, so every id would fetch the same page"
+    return None
+
+
+def _page_url_problem(url_template: str) -> Optional[str]:
+    """Why a page ``url_template`` can't be used, or None: it must be an http(s)
+    address whose host is fixed, so an id can't point the source elsewhere.
+
+    Examples:
+        >>> _page_url_problem("https://www.ecfr.gov/x?section={id}") is None
+        True
+        >>> _page_url_problem("{id}")
+        'must start with http:// or https://'
+        >>> _page_url_problem("https://{id}.example.org/")
+        'puts a placeholder in the host; only the path and query may vary'
+        >>> _page_url_problem("https://x/page#{id}")
+        'puts a placeholder in the fragment, which is never sent; only the path and query may vary'
+    """
+    scheme, separator, rest = url_template.partition("://")
+    if not separator or scheme.lower() not in ("http", "https"):
+        return "must start with http:// or https://"
+    host = re.split(r"[/?#]", rest, maxsplit=1)[0]
+    if "{" in host or not host:
+        return "puts a placeholder in the host; only the path and query may vary"
+    if "{" in rest.partition("#")[2]:
+        return "puts a placeholder in the fragment, which is never sent; only the path and query may vary"
+    return None
+
+
+@dataclass
+class PageSourceConfig:
+    """Configuration for a reference source that fetches an HTML or XML page.
+
+    The page is read as a ``url:`` page is: HTML and XML flattened to text, a
+    PDF read for its text. The reference is cited by a short identifier, which
+    fills ``{id}`` in ``url_template``. ``title`` is an optional template for
+    the cached title, for pages with no ``<title>`` of their own.
+
+    Examples:
+        >>> config = PageSourceConfig(
+        ...     prefix="CFR",
+        ...     url_template="https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?section={id}",
+        ...     format="html",
+        ...     title="21 CFR {id}",
+        ... )
+        >>> config.title.format(id="872.3275")
+        '21 CFR 872.3275'
+        >>> PageSourceConfig(prefix="X", url_template="https://x/{part}", format="html")
+        Traceback (most recent call last):
+        ...
+        ValueError: page source 'X': url_template uses {part}; only {id} is filled in
+    """
+
+    prefix: str
+    url_template: str
+    format: str  # one of PAGE_SOURCE_FORMATS
+    title: Optional[str] = None  # template with {id}, e.g. "21 CFR {id}"
+    id_patterns: list[str] = field(default_factory=list)  # Regex patterns for bare ID matching
+
+    def __post_init__(self) -> None:
+        """Check the format and both templates.
+
+        Raises:
+            ValueError: ``format`` is not one of :data:`PAGE_SOURCE_FORMATS`, or
+                a template is malformed or uses a placeholder other than ``{id}``.
+        """
+        if isinstance(self.format, str):
+            self.format = self.format.lower()
+        if self.format not in PAGE_SOURCE_FORMATS:
+            raise ValueError(
+                f"page source {self.prefix!r}: format {self.format!r} is not one of "
+                f"json, {', '.join(PAGE_SOURCE_FORMATS)}"
+            )
+        for key in ("url_template", "title"):
+            value = getattr(self, key)
+            if value is None and key == "title":
+                continue
+            if not isinstance(value, str):
+                raise ValueError(f"page source {self.prefix!r}: {key} must be a string")
+            problem = template_problem(value, require_id=key == "url_template")
+            if problem is None and key == "url_template":
+                problem = _page_url_problem(value)
+            if problem:
+                raise ValueError(f"page source {self.prefix!r}: {key} {problem}")
+
+
+#: A configured source of either kind, as the loader returns them.
+SourceConfig = Union[JSONAPISourceConfig, PageSourceConfig]
 
 
 @dataclass

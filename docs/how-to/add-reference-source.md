@@ -256,9 +256,11 @@ validates, though the page sets `Identification.` in italics.
   use it. A source whose template names any other placeholder, or whose URL
   has no `{id}`, is skipped with a warning.
 - **The host is fixed.** `url_template` must start with `http://` or
-  `https://`, and `{id}` may only appear in the path or the query. The id is
-  URL-encoded (keeping `/` and `:`), so `CFR:872.3275&part=1` asks for that
-  odd section rather than adding a `part` parameter.
+  `https://`, and `{id}` may only appear in the path or the query (not the
+  `#` fragment, which is never sent). The id is URL-encoded (keeping `/` and
+  `:`), so `CFR:872.3275&part=1` asks for that odd section rather than
+  adding a `part` parameter. An id with a `.` or `..` path segment is not
+  fetched, so it can't reach another path on the host.
 - **`id_patterns`** works as for JSON sources.
 - **Not taken:** `fields`, `headers`, `store_raw_response` and `content_type`
   belong to JSON sources. A page source that sets one is skipped with a

@@ -90,9 +90,18 @@ class PageSource:
 
         Returns:
             ReferenceContent if successful; None for a failed download, a
-            non-200 answer, or a bot-challenge page, so a cached copy is used.
+            non-200 answer, or a bot-challenge page, so a cached copy is used;
+            None, unfetched, for an id with a ``.`` or ``..`` path segment.
         """
         identifier = identifier.strip()
+        if any(segment in (".", "..") for segment in identifier.split("/")):
+            # "/" is kept in the URL, so a dot segment would climb to another
+            # path on the configured host.
+            logger.warning(
+                f"{self._config.prefix}:{identifier}: an id may not contain a '.' or '..' "
+                "path segment; not fetched"
+            )
+            return None
         url = self.url_for(identifier)
         reference = URLSource().read_url(
             url,

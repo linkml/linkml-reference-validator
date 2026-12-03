@@ -146,6 +146,7 @@ def test_a_json_source_is_unchanged(fmt):
         ({"format": "html", "url_template": "https://x/fixed-page"}, "{id}"),
         ({"format": "html", "url_template": "{id}"}, "http"),
         ({"format": "html", "url_template": "https://{id}/page"}, "host"),
+        ({"format": "html", "url_template": "https://x/page#{id}"}, "fragment"),
     ],
     ids=[
         "unknown-format",
@@ -158,6 +159,7 @@ def test_a_json_source_is_unchanged(fmt):
         "template-without-id",
         "id-is-the-whole-url",
         "id-in-the-host",
+        "id-in-the-fragment",
     ],
 )
 def test_a_malformed_page_source_is_skipped(data, problem, caplog):
@@ -182,6 +184,15 @@ def test_json_in_capitals_is_still_json():
         "fields": {"title": "$.t"},
     }
     assert isinstance(_parse_source_config("X", data), JSONAPISourceConfig)
+
+
+def test_a_page_config_built_in_code_takes_any_case_too():
+    assert (
+        PageSourceConfig(
+            prefix="X", url_template="https://x/{id}", format="HTML"
+        ).format
+        == "html"
+    )
 
 
 def test_a_page_config_built_in_code_is_checked_too():
@@ -309,6 +320,18 @@ def test_a_bot_challenge_page_is_a_failed_fetch(cfr_config, config):
     with patch(ACQUIRER) as MockAcquirer:
         _serve(MockAcquirer, body)
         assert PageSource(cfr_config).fetch("872.3275", config) is None
+
+
+@pytest.mark.parametrize("identifier", ["../../other", "872/../x", "..", "./x"])
+def test_an_id_with_a_dot_segment_is_not_fetched(
+    cfr_config, config, identifier, caplog
+):
+    """``/`` is kept in ids, so ``..`` could otherwise climb to another path
+    on the same host."""
+    with patch(ACQUIRER) as MockAcquirer:
+        assert PageSource(cfr_config).fetch(identifier, config) is None
+        assert not MockAcquirer.return_value.fetch_bytes.called
+    assert identifier in caplog.text
 
 
 def test_a_refused_or_failed_download_is_a_failed_fetch(cfr_config, config):

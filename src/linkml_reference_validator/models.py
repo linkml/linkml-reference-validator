@@ -1,10 +1,10 @@
 """Data models and configuration for linkml-reference-validator."""
 
+import re
+import string
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-import re
-import string
 from typing import Optional, Union
 
 from jsonpath_ng import parse as jsonpath_parse
@@ -1067,6 +1067,8 @@ def _page_url_problem(url_template: str) -> Optional[str]:
         'must start with http:// or https://'
         >>> _page_url_problem("https://{id}.example.org/")
         'puts a placeholder in the host; only the path and query may vary'
+        >>> _page_url_problem("https://x/page#{id}")
+        'puts a placeholder in the fragment, which is never sent; only the path and query may vary'
     """
     scheme, separator, rest = url_template.partition("://")
     if not separator or scheme.lower() not in ("http", "https"):
@@ -1074,6 +1076,8 @@ def _page_url_problem(url_template: str) -> Optional[str]:
     host = re.split(r"[/?#]", rest, maxsplit=1)[0]
     if "{" in host or not host:
         return "puts a placeholder in the host; only the path and query may vary"
+    if "{" in rest.partition("#")[2]:
+        return "puts a placeholder in the fragment, which is never sent; only the path and query may vary"
     return None
 
 
@@ -1114,6 +1118,8 @@ class PageSourceConfig:
             ValueError: ``format`` is not one of :data:`PAGE_SOURCE_FORMATS`, or
                 a template is malformed or uses a placeholder other than ``{id}``.
         """
+        if isinstance(self.format, str):
+            self.format = self.format.lower()
         if self.format not in PAGE_SOURCE_FORMATS:
             raise ValueError(
                 f"page source {self.prefix!r}: format {self.format!r} is not one of "

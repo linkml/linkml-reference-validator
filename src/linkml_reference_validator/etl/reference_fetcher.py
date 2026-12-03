@@ -734,7 +734,11 @@ class ReferenceFetcher:
                 content.metadata or {}, xml_extraction_version=XML_EXTRACTION_CACHE_VERSION
             )
 
-        if content and normalized_reference_id.startswith("url:"):
+        # A configured page source (format: html|xml) reads its page as url:
+        # does, so its "url" entries share the stamp under their own prefix.
+        if content and (
+            normalized_reference_id.startswith("url:") or content.content_type == "url"
+        ):
             content.metadata = dict(
                 content.metadata or {}, url_source_version=URL_SOURCE_CACHE_VERSION
             )
@@ -2373,7 +2377,10 @@ class ReferenceFetcher:
             if type(xml_version) is not int or xml_version < XML_EXTRACTION_CACHE_VERSION:
                 return True
 
-        if str(metadata.get("reference_id", "")).startswith("url:"):
+        if (
+            str(metadata.get("reference_id", "")).startswith("url:")
+            or metadata.get("content_type") == "url"
+        ):
             url_version = metadata.get("url_source_version")
             if type(url_version) is not int or url_version < URL_SOURCE_CACHE_VERSION:
                 return True

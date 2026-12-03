@@ -1053,6 +1053,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#page-sources-html-or-xml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Page sources (HTML or XML)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#storing-raw-response" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1757,6 +1768,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#page-sources-html-or-xml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Page sources (HTML or XML)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#storing-raw-response" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2019,7 +2041,7 @@ available.</p>
 </tr>
 <tr>
 <td><code>fields</code></td>
-<td>Yes</td>
+<td>JSON sources</td>
 <td>JSONPath expressions mapping to title, content, etc. <code>content</code> may also be a list or a labelled mapping (see <a href="#quoting-several-fields">Quoting several fields</a>)</td>
 </tr>
 <tr>
@@ -2041,6 +2063,16 @@ available.</p>
 <td><code>content_type</code></td>
 <td>No</td>
 <td><code>abstract_only</code> or <code>full_text</code>; see <a href="#quoting-several-fields">Quoting several fields</a> for the default</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td>No</td>
+<td><code>json</code> (the default), or <code>html</code> / <code>xml</code> for a page source; see <a href="#page-sources-html-or-xml">Page sources</a></td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td>No</td>
+<td>Page sources only: a title template with <code>{id}</code>, e.g. <code>"21 CFR {id}"</code></td>
 </tr>
 </tbody>
 </table>
@@ -2174,6 +2206,59 @@ validation:
 the text it was cached with. After changing a source's <code>fields</code> or its
 <code>source_extra_fields</code>, re-fetch the entries you rely on with
 <code>linkml-reference-validator cache reference PREFIX:ID --force</code>.</p>
+<h3 id="page-sources-html-or-xml">Page sources (HTML or XML)</h3>
+<p>Some references are web pages rather than JSON records. A <code>url:</code> reference
+can already quote them, but it is cited by its full URL. Set <code>format: html</code>
+or <code>format: xml</code> to cite such a page by a short identifier instead: <code>{id}</code>
+fills the URL template, and the response is read exactly as a <code>url:</code> page is
+(see <a href="../validate-urls/">Validating URLs</a>). HTML and XML are flattened to
+readable text, so a quote can run across an inline tag, and a PDF is read for
+its text.</p>
+<pre><code class="language-yaml">sources:
+  CFR:
+    format: html
+    url_template: &quot;https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?section={id}&quot;
+    title: &quot;21 CFR {id}&quot;
+</code></pre>
+<p>Now <code>CFR:872.3275</code> fetches that section of the Code of Federal Regulations,
+and</p>
+<pre><code class="language-bash">linkml-reference-validator validate text \
+  &quot;Identification. Zinc oxide-eugenol is a device composed of zinc oxide-eugenol&quot; \
+  CFR:872.3275
+</code></pre>
+<p>validates, though the page sets <code>Identification.</code> in italics.</p>
+<ul>
+<li><strong><code>format</code></strong> says how to read a response whose content type and first
+  bytes say neither, such as XML served as <code>text/plain</code> with no <code>&lt;?xml</code>
+  declaration. A response that does say what it is (<code>text/html</code>, an XML
+  declaration, a doctype) is read as what it says, whichever format you
+  declared. <code>html</code> and <code>xml</code> are the only page formats; case doesn't matter.</li>
+<li><strong><code>title</code></strong> is a template with <code>{id}</code>. Without it, the title is the page's
+  <code>citation_title</code> or <code>&lt;title&gt;</code>, and otherwise its URL, as for <code>url:</code>. To
+  put a literal brace in a title, double it: <code>{{</code> or <code>}}</code>.</li>
+<li><strong>Only <code>{id}</code></strong> is filled in, in both templates, and <code>url_template</code> must
+  use it. A source whose template names any other placeholder, or whose URL
+  has no <code>{id}</code>, is skipped with a warning.</li>
+<li><strong>The host is fixed.</strong> <code>url_template</code> must start with <code>http://</code> or
+  <code>https://</code>, and <code>{id}</code> may only appear in the path or the query (not the
+  <code>#</code> fragment, which is never sent). The id is URL-encoded (keeping <code>/</code> and
+  <code>:</code>), so <code>CFR:872.3275&amp;part=1</code> asks for that odd section rather than
+  adding a <code>part</code> parameter. An id with a <code>.</code> or <code>..</code> path segment is not
+  fetched, so it can't reach another path on the host.</li>
+<li><strong><code>id_patterns</code></strong> works as for JSON sources.</li>
+<li><strong>Not taken:</strong> <code>fields</code>, <code>headers</code>, <code>store_raw_response</code> and <code>content_type</code>
+  belong to JSON sources. A page source that sets one is skipped with a
+  warning rather than having it silently ignored, so credentials in
+  <code>headers</code> are never quietly left out. Pages that need request headers are
+  not supported yet.</li>
+<li><strong>The cache.</strong> Entries are cached under the short id, with the page URL as
+  <code>full_text_url</code>. An HTML or XML page carries the same <code>url_source_version</code>
+  stamp as a <code>url:</code> page, so a change to how pages are read refreshes both. A
+  page source that answers with a PDF is cached as <code>full_text_pdf</code> without
+  that stamp, as other PDF text is. A page source
+  and a JSON source may share a prefix in different files; the usual
+  precedence picks one (<a href="#configuration-file-locations">Configuration File Locations</a>).</li>
+</ul>
 <h3 id="storing-raw-response">Storing Raw Response</h3>
 <p>Enable <code>store_raw_response</code> to capture the full API response in metadata:</p>
 <pre><code class="language-yaml">sources:

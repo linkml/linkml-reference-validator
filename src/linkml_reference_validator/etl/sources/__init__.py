@@ -42,6 +42,12 @@ from linkml_reference_validator.etl.sources.json_api import (
     register_json_api_source,
 )
 
+# Import page source (format: html | xml) for programmatic use
+from linkml_reference_validator.etl.sources.page import (
+    PageSource,
+    register_page_source,
+)
+
 # Import loader for registering custom sources from config
 from linkml_reference_validator.etl.sources.loader import (
     load_custom_sources,
@@ -63,6 +69,8 @@ __all__ = [
     "WikipediaSource",
     "JSONAPISource",
     "register_json_api_source",
+    "PageSource",
+    "register_page_source",
     "load_custom_sources",
     "register_custom_sources",
 ]

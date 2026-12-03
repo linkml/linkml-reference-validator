@@ -27,7 +27,14 @@ from typing import Optional
 
 from ruamel.yaml import YAML
 
-from linkml_reference_validator.models import JSONAPISourceConfig
+from linkml_reference_validator.models import (
+    JSONAPISourceConfig,
+    PageSourceConfig,
+    SourceConfig,
+)
+
+#: Keys a JSON API source takes that a page source does not.
+_JSON_ONLY_KEYS = ("fields", "headers", "store_raw_response", "content_type")
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +51,7 @@ def load_custom_sources(
     *,
     project_dir: Optional[Path] = None,
     user_config_dir: Optional[Path] = None,
-) -> list[JSONAPISourceConfig]:
+) -> list[SourceConfig]:
     """Load custom source configurations from various locations.
 
     Precedence when a prefix is defined more than once (highest first):
@@ -78,7 +85,7 @@ def load_custom_sources(
         user_config_dir = Path.home() / ".config" / "linkml-reference-validator"
 
     # Load lowest precedence first; later entries override earlier ones.
-    configs: list[JSONAPISourceConfig] = []
+    configs: list[SourceConfig] = []
 
     # 4. User-level sources directory, in sorted order for determinism
     user_sources_dir = user_config_dir / "sources"
@@ -102,7 +109,7 @@ def load_custom_sources(
         configs.extend(_load_sources_from_file(sources_file))
 
     # Deduplicate by prefix (later entries override earlier ones)
-    seen_prefixes: dict[str, JSONAPISourceConfig] = {}
+    seen_prefixes: dict[str, SourceConfig] = {}
     for config in configs:
         if config.prefix in seen_prefixes:
             logger.debug(f"Overriding source config for prefix: {config.prefix}")
@@ -111,7 +118,7 @@ def load_custom_sources(
     return list(seen_prefixes.values())
 
 
-def _load_sources_from_file(file_path: Path) -> list[JSONAPISourceConfig]:
+def _load_sources_from_file(file_path: Path) -> list[SourceConfig]:
     """Load source configurations from a YAML file.
 
     File format:
@@ -140,7 +147,7 @@ def _load_sources_from_file(file_path: Path) -> list[JSONAPISourceConfig]:
         >>> # Would load from file:
         >>> # configs = _load_sources_from_file(Path("sources.yaml"))
     """
-    configs: list[JSONAPISourceConfig] = []
+    configs: list[SourceConfig] = []
 
     yaml = YAML(typ="safe")
     data = yaml.load(file_path)
@@ -167,7 +174,7 @@ def _load_sources_from_file(file_path: Path) -> list[JSONAPISourceConfig]:
     return configs
 
 
-def _load_sources_from_main_config(config_file: Path) -> list[JSONAPISourceConfig]:
+def _load_sources_from_main_config(config_file: Path) -> list[SourceConfig]:
     """Load sources from the 'sources' section of main config file.
 
     Args:
@@ -186,7 +193,7 @@ def _load_sources_from_main_config(config_file: Path) -> list[JSONAPISourceConfi
     if not isinstance(sources_data, dict):
         return []
 
-    configs: list[JSONAPISourceConfig] = []
+    configs: list[SourceConfig] = []
     for prefix, source_data in sources_data.items():
         if not isinstance(source_data, dict) or "url_template" not in source_data:
             continue
@@ -197,7 +204,7 @@ def _load_sources_from_main_config(config_file: Path) -> list[JSONAPISourceConfi
     return configs
 
 
-def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfig]:
+def _parse_source_config(prefix: str, data: dict) -> Optional[SourceConfig]:
     """Parse a single source configuration from dict.
 
     Args:
@@ -222,6 +229,10 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
     if not url_template:
         logger.warning(f"Source '{prefix}' missing required 'url_template'")
         return None
+
+    source_format = data.get("format", "json")
+    if source_format != "json":
+        return _parse_page_source_config(prefix, data, source_format)
 
     fields = data.get("fields", {})
     if not isinstance(fields, dict):
@@ -260,6 +271,49 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
         return None
 
 
+
+def _parse_page_source_config(
+    prefix: str, data: dict, source_format: object
+) -> Optional[PageSourceConfig]:
+    """Parse a ``format: html`` or ``format: xml`` source, or warn and return None.
+
+    A page source takes ``url_template``, ``title``, ``id_patterns`` and
+    ``format``. The JSON-only keys are refused rather than ignored, so a
+    ``headers`` entry carrying credentials is never silently dropped.
+
+    Examples:
+        >>> config = _parse_page_source_config(
+        ...     "CFR", {"url_template": "https://x?section={id}", "title": "21 CFR {id}"}, "html")
+        >>> config.format, config.title
+        ('html', '21 CFR {id}')
+        >>> _parse_page_source_config("CFR", {"url_template": "https://x/{id}", "headers": {}}, "html") is None
+        True
+    """
+    for key in _JSON_ONLY_KEYS:
+        if key in data:
+            logger.warning(
+                f"Source '{prefix}' has format {source_format!r}, which does not take "
+                f"'{key}' (only JSON sources do); source skipped"
+            )
+            return None
+
+    id_patterns = data.get("id_patterns", [])
+    if not isinstance(id_patterns, list):
+        id_patterns = [id_patterns] if id_patterns else []
+
+    try:  # user-supplied YAML: the config checks its own format and templates
+        return PageSourceConfig(
+            prefix=prefix,
+            url_template=data["url_template"],
+            format=str(source_format),
+            title=data.get("title"),
+            id_patterns=id_patterns,
+        )
+    except ValueError as e:
+        logger.warning(f"{e}; source skipped")
+        return None
+
+
 def register_custom_sources(
     config_file: Optional[Path] = None,
     sources_file: Optional[Path] = None,
@@ -279,12 +333,16 @@ def register_custom_sources(
         True
     """
     from linkml_reference_validator.etl.sources.json_api import register_json_api_source
+    from linkml_reference_validator.etl.sources.page import register_page_source
 
     configs = load_custom_sources(config_file, sources_file)
     registered = 0
 
     for config in configs:
-        register_json_api_source(config)
+        if isinstance(config, PageSourceConfig):
+            register_page_source(config)
+        else:
+            register_json_api_source(config)
         registered += 1
         logger.info(f"Registered custom source: {config.prefix}")
 

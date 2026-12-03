@@ -182,8 +182,14 @@ so its line is left out, label and all.
   A path that selects a list gives its items joined with spaces (for example,
   `"$.results[0].openfda.k_number"`). A wildcard such as `$.results[*].name`
   gives only its first match, so list each item's path to quote them all.
-- Only `content` takes a list or mapping. A source with any other malformed
-  `fields` entry, or an unknown `content_type`, is skipped with a warning.
+- Point each path at a value or a list of values. A path that matches an
+  object is written as Python prints it (`{'device_name': ...}`).
+- Only `content` takes a list or mapping, and every JSONPath in `fields` must
+  parse. A source with a malformed entry, an invalid path, or an unknown
+  `content_type` is skipped with a warning naming the problem. Before this
+  check, a source with a bad path in a field such as `year` still loaded and
+  that field came back empty; now the whole prefix is missing until the path
+  is fixed.
 
 **Content type.** A single-path `content` is cached as `abstract_only`, as it
 always has been. A list or mapping is a record rather than an abstract, so it

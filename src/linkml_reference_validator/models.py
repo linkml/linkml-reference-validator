@@ -871,6 +871,7 @@ class ReferenceValidationConfig(BaseModel):
 #: :func:`json_api_field_problem` enforces this, though the type cannot say so.
 JSONAPIFieldSpec = Union[str, list[str], dict[str, str]]
 
+
 def json_api_field_problem(field_name: str, spec: object) -> Optional[str]:
     """Say what is wrong with one ``fields`` entry, or None when it is valid.
 

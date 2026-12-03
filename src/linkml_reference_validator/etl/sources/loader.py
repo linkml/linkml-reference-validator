@@ -27,11 +27,7 @@ from typing import Optional
 
 from ruamel.yaml import YAML
 
-from linkml_reference_validator.models import (
-    JSON_API_CONTENT_TYPES,
-    JSONAPISourceConfig,
-    json_api_field_problem,
-)
+from linkml_reference_validator.models import JSONAPISourceConfig
 
 logger = logging.getLogger(__name__)
 
@@ -236,20 +232,6 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
         logger.warning(f"Source '{prefix}' has no 'fields' defined")
         return None
 
-    for field_name, spec in fields.items():
-        problem = json_api_field_problem(field_name, spec)
-        if problem:
-            logger.warning(f"Source '{prefix}' field '{field_name}' {problem}; source skipped")
-            return None
-
-    content_type = data.get("content_type")
-    if content_type is not None and content_type not in JSON_API_CONTENT_TYPES:
-        logger.warning(
-            f"Source '{prefix}' has content_type {content_type!r}; expected one of "
-            f"{', '.join(JSON_API_CONTENT_TYPES)}; source skipped"
-        )
-        return None
-
     id_patterns = data.get("id_patterns", [])
     if not isinstance(id_patterns, list):
         id_patterns = [id_patterns] if id_patterns else []
@@ -260,15 +242,22 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
 
     store_raw = data.get("store_raw_response", False)
 
-    return JSONAPISourceConfig(
-        prefix=prefix,
-        url_template=url_template,
-        fields=fields,
-        id_patterns=id_patterns,
-        headers=headers,
-        store_raw_response=bool(store_raw),
-        content_type=content_type,
-    )
+    # The config checks its own fields and content_type (JSONAPISourceConfig.
+    # __post_init__), so YAML and code meet one set of rules. A problem in a
+    # user's file skips that source with a warning rather than stopping the run.
+    try:  # user-supplied YAML
+        return JSONAPISourceConfig(
+            prefix=prefix,
+            url_template=url_template,
+            fields=fields,
+            id_patterns=id_patterns,
+            headers=headers,
+            store_raw_response=bool(store_raw),
+            content_type=data.get("content_type"),
+        )
+    except ValueError as e:
+        logger.warning(f"{e}; source skipped")
+        return None
 
 
 def register_custom_sources(

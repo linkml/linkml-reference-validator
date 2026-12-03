@@ -162,8 +162,11 @@ def test_an_invalid_jsonpath_drops_the_source_at_load(fields, caplog):
         {"fields": {"title": ["$.a"]}},
         {"fields": {"content": {"Label": ["$.a"]}}},
         {"fields": {"content": "$.a"}, "content_type": "fulltext"},
+        # Stricter than before #179: a bad single path no longer loads with
+        # just that field coming back None.
+        {"fields": {"title": "$.[[bad", "content": "$.a"}},
     ],
-    ids=["list-title", "mapping-to-list", "unknown-content-type"],
+    ids=["list-title", "mapping-to-list", "unknown-content-type", "bad-single-path"],
 )
 def test_a_config_built_in_code_is_checked_too(kwargs):
     with pytest.raises(ValueError):

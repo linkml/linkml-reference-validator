@@ -1042,6 +1042,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#quoting-several-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quoting several fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#storing-raw-response" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1735,6 +1746,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#quoting-several-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quoting several fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#storing-raw-response" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1998,7 +2020,7 @@ available.</p>
 <tr>
 <td><code>fields</code></td>
 <td>Yes</td>
-<td>JSONPath expressions mapping to title, content, etc.</td>
+<td>JSONPath expressions mapping to title, content, etc. <code>content</code> may also be a list or a labelled mapping (see <a href="#quoting-several-fields">Quoting several fields</a>)</td>
 </tr>
 <tr>
 <td><code>id_patterns</code></td>
@@ -2014,6 +2036,11 @@ available.</p>
 <td><code>store_raw_response</code></td>
 <td>No</td>
 <td>Store full API response in metadata</td>
+</tr>
+<tr>
+<td><code>content_type</code></td>
+<td>No</td>
+<td><code>abstract_only</code> or <code>full_text</code>; see <a href="#quoting-several-fields">Quoting several fields</a> for the default</td>
 </tr>
 </tbody>
 </table>
@@ -2092,6 +2119,61 @@ linkml-reference-validator validate text &quot;quote&quot; MGYS00000596
 <pre><code class="language-bash">export API_TOKEN=&quot;your-secret-token&quot;
 linkml-reference-validator validate text &quot;quote&quot; PRIVATE_API:123
 </code></pre>
+<h3 id="quoting-several-fields">Quoting several fields</h3>
+<p>A single JSONPath for <code>content</code> keeps only its first match. When the facts you
+want to quote are spread across a record, give <code>content</code> a mapping of labels
+to JSONPaths. Each field becomes one <code>Label: value</code> line, in the order
+written, and a quote can cite any line, label included.</p>
+<pre><code class="language-yaml">sources:
+  FDA_PRODUCT_CODE:
+    url_template: &quot;https://api.fda.gov/device/classification.json?search=product_code:{id}&quot;
+    fields:
+      title: &quot;$.results[0].device_name&quot;
+      content:
+        Device name: &quot;$.results[0].device_name&quot;
+        Device class: &quot;$.results[0].device_class&quot;
+        Regulation number: &quot;$.results[0].regulation_number&quot;
+        Definition: &quot;$.results[0].definition&quot;
+</code></pre>
+<p><code>FDA_PRODUCT_CODE:EBF</code> is then cached as</p>
+<pre><code class="language-text">Device name: Material, Tooth Shade, Resin
+Device class: 2
+Regulation number: 872.3690
+</code></pre>
+<p>and <code>Device class: 2</code> validates against it. EBF's <code>definition</code> is empty,
+so its line is left out, label and all.</p>
+<ul>
+<li>A list of JSONPaths instead of a mapping gives one bare value per line.</li>
+<li>Each path is read as <code>source_extra_fields</code> reads one: its first match.
+  A path that selects a list gives its items joined with spaces (for example,
+  <code>"$.results[0].openfda.k_number"</code>). A wildcard such as <code>$.results[*].name</code>
+  gives only its first match, so list each item's path to quote them all.</li>
+<li>Point each path at a value or a list of values. A path that matches an
+  object is written as Python prints it (<code>{'device_name': ...}</code>).</li>
+<li>Only <code>content</code> takes a list or mapping, and every JSONPath in <code>fields</code> must
+  parse. A source with a malformed entry, an invalid path, or an unknown
+  <code>content_type</code> is skipped with a warning naming the problem. Before this
+  check, a source with a bad path in a field such as <code>year</code> still loaded and
+  that field came back empty; now the whole prefix is missing until the path
+  is fixed.</li>
+</ul>
+<p><strong>Content type.</strong> A single-path <code>content</code> is cached as <code>abstract_only</code>, as it
+always has been. A list or mapping is a record rather than an abstract, so it
+is cached as <code>full_text</code>: a quote that fails is not told "only abstract
+available", and no full-text lookup is attempted for it. Set <code>content_type</code>
+to override either default.</p>
+<p><strong>Extra fields.</strong> <code>source_extra_fields</code> is also honoured for a configured source, keyed by its prefix. Its fields are
+appended under <code>### name</code> headings, as for <code>DOI</code> and <code>PMID</code>:</p>
+<pre><code class="language-yaml"># .linkml-reference-validator.yaml
+validation:
+  source_extra_fields:
+    FDA_PRODUCT_CODE:
+      regulation: &quot;$.results[0].regulation_number&quot;
+</code></pre>
+<p><strong>Changing fields does not refresh the cache.</strong> An entry already cached keeps
+the text it was cached with. After changing a source's <code>fields</code> or its
+<code>source_extra_fields</code>, re-fetch the entries you rely on with
+<code>linkml-reference-validator cache reference PREFIX:ID --force</code>.</p>
 <h3 id="storing-raw-response">Storing Raw Response</h3>
 <p>Enable <code>store_raw_response</code> to capture the full API response in metadata:</p>
 <pre><code class="language-yaml">sources:

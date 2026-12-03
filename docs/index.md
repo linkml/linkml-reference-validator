@@ -21,6 +21,10 @@ linkml-reference-validator ensures that text excerpts in your data accurately ma
 - **[How It Works](concepts/how-it-works.md)** - Understanding the validation process
 - **[Editorial Conventions](concepts/editorial-conventions.md)** - Using brackets and ellipsis
 
+## Use Cases
+
+- [Fact-Checking Project Reports](use-cases/project-reports.md) - Check an agent-drafted status report against meeting notes, GitHub issues and other non-literature sources
+
 ## Tutorials
 
 - [Getting Started (CLI)](notebooks/01_getting_started.ipynb) - Validate quotes from the command line

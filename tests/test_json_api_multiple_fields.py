@@ -142,6 +142,34 @@ def test_a_malformed_fields_entry_drops_the_source(fields, caplog):
     assert "X" in caplog.text
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"content": {"Device class": "$.results[[0"}},
+        {"content": ["$.a", "$.b[[["]},
+        {"title": "$.[[["},
+    ],
+    ids=["bad-path-in-mapping", "bad-path-in-list", "bad-single-path"],
+)
+def test_an_invalid_jsonpath_drops_the_source_at_load(fields, caplog):
+    assert _parse_source_config("X", {"url_template": "https://x/{id}", "fields": fields}) is None
+    assert "JSONPath" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"fields": {"title": ["$.a"]}},
+        {"fields": {"content": {"Label": ["$.a"]}}},
+        {"fields": {"content": "$.a"}, "content_type": "fulltext"},
+    ],
+    ids=["list-title", "mapping-to-list", "unknown-content-type"],
+)
+def test_a_config_built_in_code_is_checked_too(kwargs):
+    with pytest.raises(ValueError):
+        JSONAPISourceConfig(prefix="X", url_template="https://x/{id}", **kwargs)
+
+
 @pytest.mark.parametrize("value", ["abstract_only", "full_text"])
 def test_content_type_can_be_set(value):
     parsed = _parse_source_config(
@@ -266,6 +294,26 @@ def test_source_extra_fields_alone_make_content(mock_get, tmp_path):
     )
     reference = _source("$.results[0].definition").fetch("EBF", config)
     assert reference.content == "### class\n\n2"
+
+
+@pytest.mark.parametrize(
+    "content, expected_type",
+    [("$.results[0].definition", "abstract_only"), ({"Definition": "$.results[0].definition"}, "full_text")],
+    ids=["single-path", "mapping"],
+)
+@patch("linkml_reference_validator.etl.sources.utils.requests.get")
+def test_extra_fields_alone_take_the_sources_default_type(mock_get, content, expected_type, tmp_path):
+    """No content of its own, only extra fields: the type is the one the
+    source would give its content, as DOI and PMID label extra fields alone."""
+    _respond(mock_get, EBF)
+    config = ReferenceValidationConfig(
+        cache_dir=tmp_path,
+        rate_limit_delay=0.0,
+        source_extra_fields={"FDA_PRODUCT_CODE": {"class": "$.results[0].device_class"}},
+    )
+    reference = _source(content).fetch("EBF", config)
+    assert reference.content == "### class\n\n2"
+    assert reference.content_type == expected_type
 
 
 @patch("linkml_reference_validator.etl.sources.utils.requests.get")

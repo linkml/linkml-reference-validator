@@ -283,6 +283,11 @@ class JSONAPISource(ReferenceSource):
         a list of values joined with spaces, and a field with no value left
         out, label and all. Returns None when no field has a value.
 
+        This differs a little from a single-path ``content``, which keeps its
+        older reading through :meth:`_jsonpath_extract` for compatibility: a
+        list value there is written as Python prints it (``['K1', 'K2']``),
+        and a whitespace-only value is kept rather than dropped.
+
         Examples:
             >>> record = {"class": "2", "reg": "872.3690", "definition": "", "k": ["K1", "K2"]}
             >>> print(JSONAPISource._record_text(

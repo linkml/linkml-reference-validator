@@ -65,10 +65,11 @@ available.
 | Field | Required | Description |
 |-------|----------|-------------|
 | `url_template` | Yes | API URL with `{id}` placeholder |
-| `fields` | Yes | JSONPath expressions mapping to title, content, etc. |
+| `fields` | Yes | JSONPath expressions mapping to title, content, etc. `content` may also be a list or a labelled mapping (see [Quoting several fields](#quoting-several-fields)) |
 | `id_patterns` | No | Regex patterns for bare ID matching |
 | `headers` | No | HTTP headers (supports `${ENV_VAR}` interpolation) |
 | `store_raw_response` | No | Store full API response in metadata |
+| `content_type` | No | `abstract_only` or `full_text`; see [Quoting several fields](#quoting-several-fields) for the default |
 
 ### Field Mappings
 
@@ -144,6 +145,73 @@ Set the environment variable before running:
 export API_TOKEN="your-secret-token"
 linkml-reference-validator validate text "quote" PRIVATE_API:123
 ```
+
+### Quoting several fields
+
+A single JSONPath for `content` keeps only its first match. When the facts you
+want to quote are spread across a record, give `content` a mapping of labels
+to JSONPaths. Each field becomes one `Label: value` line, in the order
+written, and a quote can cite any line, label included.
+
+```yaml
+sources:
+  FDA_PRODUCT_CODE:
+    url_template: "https://api.fda.gov/device/classification.json?search=product_code:{id}"
+    fields:
+      title: "$.results[0].device_name"
+      content:
+        Device name: "$.results[0].device_name"
+        Device class: "$.results[0].device_class"
+        Regulation number: "$.results[0].regulation_number"
+        Definition: "$.results[0].definition"
+```
+
+`FDA_PRODUCT_CODE:EBF` is then cached as
+
+```text
+Device name: Material, Tooth Shade, Resin
+Device class: 2
+Regulation number: 872.3690
+```
+
+and `Device class: 2` validates against it. EBF's `definition` is empty,
+so its line is left out, label and all.
+
+- A list of JSONPaths instead of a mapping gives one bare value per line.
+- Each path is read as `source_extra_fields` reads one: its first match.
+  A path that selects a list gives its items joined with spaces (for example,
+  `"$.results[0].openfda.k_number"`). A wildcard such as `$.results[*].name`
+  gives only its first match, so list each item's path to quote them all.
+- Point each path at a value or a list of values. A path that matches an
+  object is written as Python prints it (`{'device_name': ...}`).
+- Only `content` takes a list or mapping, and every JSONPath in `fields` must
+  parse. A source with a malformed entry, an invalid path, or an unknown
+  `content_type` is skipped with a warning naming the problem. Before this
+  check, a source with a bad path in a field such as `year` still loaded and
+  that field came back empty; now the whole prefix is missing until the path
+  is fixed.
+
+**Content type.** A single-path `content` is cached as `abstract_only`, as it
+always has been. A list or mapping is a record rather than an abstract, so it
+is cached as `full_text`: a quote that fails is not told "only abstract
+available", and no full-text lookup is attempted for it. Set `content_type`
+to override either default.
+
+**Extra fields.** `source_extra_fields` is also honoured for a configured source, keyed by its prefix. Its fields are
+appended under `### name` headings, as for `DOI` and `PMID`:
+
+```yaml
+# .linkml-reference-validator.yaml
+validation:
+  source_extra_fields:
+    FDA_PRODUCT_CODE:
+      regulation: "$.results[0].regulation_number"
+```
+
+**Changing fields does not refresh the cache.** An entry already cached keeps
+the text it was cached with. After changing a source's `fields` or its
+`source_extra_fields`, re-fetch the entries you rely on with
+`linkml-reference-validator cache reference PREFIX:ID --force`.
 
 ### Storing Raw Response
 

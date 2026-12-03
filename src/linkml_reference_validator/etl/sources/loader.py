@@ -242,14 +242,22 @@ def _parse_source_config(prefix: str, data: dict) -> Optional[JSONAPISourceConfi
 
     store_raw = data.get("store_raw_response", False)
 
-    return JSONAPISourceConfig(
-        prefix=prefix,
-        url_template=url_template,
-        fields=fields,
-        id_patterns=id_patterns,
-        headers=headers,
-        store_raw_response=bool(store_raw),
-    )
+    # The config checks its own fields and content_type (JSONAPISourceConfig.
+    # __post_init__), so YAML and code meet one set of rules. A problem in a
+    # user's file skips that source with a warning rather than stopping the run.
+    try:  # user-supplied YAML
+        return JSONAPISourceConfig(
+            prefix=prefix,
+            url_template=url_template,
+            fields=fields,
+            id_patterns=id_patterns,
+            headers=headers,
+            store_raw_response=bool(store_raw),
+            content_type=data.get("content_type"),
+        )
+    except ValueError as e:
+        logger.warning(f"{e}; source skipped")
+        return None
 
 
 def register_custom_sources(

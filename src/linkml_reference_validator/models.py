@@ -3,8 +3,10 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
+from jsonpath_ng import parse as jsonpath_parse
+from jsonpath_ng.exceptions import JsonPathParserError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -683,7 +685,8 @@ class ReferenceValidationConfig(BaseModel):
         default_factory=dict,
         description=(
             "Per-source extra fields to capture. "
-            "Keys are source prefixes (e.g. 'clinicaltrials', 'PMID'). "
+            "Keys are source prefixes (e.g. 'clinicaltrials', 'PMID', or the prefix of a "
+            "configured JSON API source). "
             "Values map field_name -> JSONPath expression into the raw API response. "
             "Prefer JSONPath expressions that point to a single value (string/number). "
             "If the path selects a list, its elements are converted to strings and joined with spaces. "
@@ -862,6 +865,70 @@ class ReferenceValidationConfig(BaseModel):
         return files_dir
 
 
+#: What a JSON API source's ``fields`` entry may hold: one JSONPath, or, for
+#: ``content`` only, a list of them or a mapping of labels to them. Every
+#: other field (``title``, ``authors``, ``year`` ...) is always a string;
+#: :func:`json_api_field_problem` enforces this, though the type cannot say so.
+JSONAPIFieldSpec = Union[str, list[str], dict[str, str]]
+
+
+def json_api_field_problem(field_name: str, spec: object) -> Optional[str]:
+    """Say what is wrong with one ``fields`` entry, or None when it is valid.
+
+    Every field takes one JSONPath string. ``content`` may also take a
+    non-empty list of them, or a non-empty mapping of labels to them. Each
+    path must parse, so a typo is reported when the source is configured
+    rather than as a missing line at fetch time.
+
+    Examples:
+        >>> json_api_field_problem("title", "$.name") is None
+        True
+        >>> json_api_field_problem("content", ["$.a", "$.b"]) is None
+        True
+        >>> json_api_field_problem("content", {"Device class": "$.a"}) is None
+        True
+        >>> json_api_field_problem("title", ["$.a"])
+        'must be a JSONPath string (only content takes a list or mapping)'
+        >>> json_api_field_problem("content", {"Label": ["$.a"]})
+        'must map each label to a JSONPath string'
+        >>> json_api_field_problem("content", [])
+        'must not be empty'
+        >>> json_api_field_problem("content", {"Device class": "$.results[[0"})
+        "has an invalid JSONPath '$.results[[0'"
+    """
+    paths: list[str]
+    if isinstance(spec, str):
+        paths = [spec]
+    elif field_name != "content":
+        return "must be a JSONPath string (only content takes a list or mapping)"
+    elif isinstance(spec, list):
+        if not spec:
+            return "must not be empty"
+        if not all(isinstance(path, str) for path in spec):
+            return "must list JSONPath strings only"
+        paths = spec
+    elif isinstance(spec, dict):
+        if not spec:
+            return "must not be empty"
+        if not all(isinstance(k, str) and isinstance(v, str) for k, v in spec.items()):
+            return "must map each label to a JSONPath string"
+        paths = list(spec.values())
+    else:
+        return "must be a JSONPath string, a list of them, or a mapping of labels to them"
+    for path in paths:
+        try:  # parsing is the only way to know a path is valid
+            jsonpath_parse(path)
+        except JsonPathParserError:
+            return f"has an invalid JSONPath {path!r}"
+    return None
+
+
+#: The ``content_type`` values a JSON API source may set. ``abstract_only`` lets
+#: the full-text chain look further and notes "only abstract available" on a
+#: failed quote; ``full_text`` says the record itself is the whole text.
+JSON_API_CONTENT_TYPES = ("abstract_only", "full_text")
+
+
 @dataclass
 class JSONAPISourceConfig:
     """Configuration for a JSON API reference source.
@@ -896,14 +963,58 @@ class JSONAPISourceConfig:
         ... )
         >>> config_with_auth.headers["Authorization"]
         'Bearer ${API_KEY}'
+
+        >>> # Several fields in the quotable text, as "Label: value" lines
+        >>> record = JSONAPISourceConfig(
+        ...     prefix="FDA_PRODUCT_CODE",
+        ...     url_template="https://api.fda.gov/device/classification.json?search=product_code:{id}",
+        ...     fields={
+        ...         "title": "$.results[0].device_name",
+        ...         "content": {
+        ...             "Device class": "$.results[0].device_class",
+        ...             "Regulation number": "$.results[0].regulation_number",
+        ...         },
+        ...     },
+        ... )
+        >>> list(record.fields["content"])
+        ['Device class', 'Regulation number']
     """
 
     prefix: str
     url_template: str  # URL with {id} placeholder, e.g. "https://api.example.com/v1/{id}"
-    fields: dict[str, str]  # Field name -> JSONPath expression
+    # Field name -> JSONPath expression. ``content`` alone may also be a list of
+    # expressions, or a mapping of labels to expressions (see JSONAPISource).
+    fields: dict[str, JSONAPIFieldSpec]
     id_patterns: list[str] = field(default_factory=list)  # Regex patterns for bare ID matching
     headers: dict[str, str] = field(default_factory=dict)  # HTTP headers (supports ${VAR} interpolation)
     store_raw_response: bool = False  # Store full response in metadata['raw_response']
+    # One of JSON_API_CONTENT_TYPES. None: "full_text" when content is a list or
+    # mapping of fields (a record, not an abstract), else "abstract_only".
+    content_type: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        """Apply the checks the YAML loader applies, so a config built in code meets them too.
+
+        Raises:
+            ValueError: A ``fields`` entry is malformed, or ``content_type`` is
+                not one of :data:`JSON_API_CONTENT_TYPES`.
+
+        Examples:
+            >>> JSONAPISourceConfig(prefix="X", url_template="https://x/{id}",
+            ...                     fields={"title": ["$.a"]})
+            Traceback (most recent call last):
+            ...
+            ValueError: JSON API source 'X': field 'title' must be a JSONPath string (only content takes a list or mapping)
+        """
+        for field_name, spec in self.fields.items():
+            problem = json_api_field_problem(field_name, spec)
+            if problem:
+                raise ValueError(f"JSON API source {self.prefix!r}: field {field_name!r} {problem}")
+        if self.content_type is not None and self.content_type not in JSON_API_CONTENT_TYPES:
+            raise ValueError(
+                f"JSON API source {self.prefix!r}: content_type {self.content_type!r} is not "
+                f"one of {', '.join(JSON_API_CONTENT_TYPES)}"
+            )
 
 
 @dataclass

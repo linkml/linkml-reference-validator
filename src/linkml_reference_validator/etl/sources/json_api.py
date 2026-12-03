@@ -23,7 +23,7 @@ import logging
 import os
 import re
 import time
-from typing import Optional
+from typing import Optional, Union
 
 from jsonpath_ng import parse as jsonpath_parse
 from jsonpath_ng.exceptions import JsonPathParserError
@@ -32,7 +32,11 @@ from linkml_reference_validator.etl.sources.base import (
     ReferenceSource,
     ReferenceSourceRegistry,
 )
-from linkml_reference_validator.etl.sources.utils import get_json
+from linkml_reference_validator.etl.sources.utils import (
+    extract_extra_fields,
+    format_extra_fields_for_content,
+    get_json,
+)
 from linkml_reference_validator.models import (
     JSONAPISourceConfig,
     ReferenceContent,
@@ -47,6 +51,12 @@ class JSONAPISource(ReferenceSource):
 
     Uses JSONPath expressions to extract fields from the API response.
     Supports environment variable interpolation in headers for authentication.
+
+    ``content`` is the text quotes are matched against. It may be one JSONPath
+    (its first match, as an abstract), a list of JSONPaths (one line per
+    value), or a mapping of labels to JSONPaths (one ``Label: value`` line
+    each), so facts spread across a record can be quoted (#179). Fields from
+    ``source_extra_fields`` for this prefix are appended, as for DOI and PMID.
 
     Examples:
         >>> from linkml_reference_validator.models import JSONAPISourceConfig
@@ -181,23 +191,58 @@ class JSONAPISource(ReferenceSource):
 
         # Extract fields using JSONPath
         extracted = self._extract_fields(data)
+        content = extracted.get("content")
 
         # Build metadata dict
         metadata: dict = {}
         if self._config.store_raw_response:
             metadata["raw_response"] = data
 
+        extra = extract_extra_fields(
+            data, config.source_extra_fields.get(self._prefix, {})
+        )
+        if extra:
+            formatted = format_extra_fields_for_content(extra)
+            content = f"{content}\n\n{formatted}" if content else formatted
+            metadata["extra_fields_captured"] = list(extra.keys())
+
         return ReferenceContent(
             reference_id=f"{self._prefix}:{identifier}",
             title=extracted.get("title"),
-            content=extracted.get("content"),
-            content_type="abstract_only" if extracted.get("content") else "unavailable",
+            content=content,
+            content_type=self._content_type() if content else "unavailable",
             authors=extracted.get("authors"),
             journal=extracted.get("journal"),
             year=extracted.get("year"),
             doi=extracted.get("doi"),
             metadata=metadata,
         )
+
+    def _content_type(self) -> str:
+        """The content type of a record with content: configured, or by the shape of ``content``.
+
+        A single path reads as an abstract, as it always has. A list or mapping
+        of fields is a record, the whole of what the API has, so it is
+        ``full_text``: a failed quote is then not told "only abstract
+        available", and no full-text lookup is attempted for it.
+
+        Examples:
+            >>> from linkml_reference_validator.models import JSONAPISourceConfig
+            >>> def source(content, **kw):
+            ...     return JSONAPISource(JSONAPISourceConfig(
+            ...         prefix="T", url_template="https://x/{id}",
+            ...         fields={"content": content}, **kw))
+            >>> source("$.abstract")._content_type()
+            'abstract_only'
+            >>> source({"Class": "$.class"})._content_type()
+            'full_text'
+            >>> source("$.text", content_type="full_text")._content_type()
+            'full_text'
+        """
+        if self._config.content_type:
+            return self._config.content_type
+        spec = self._config.fields.get("content")
+        return "abstract_only" if isinstance(spec, str) or spec is None else "full_text"
 
     def _extract_fields(self, data: dict) -> dict:
         """Extract fields from JSON data using configured JSONPath expressions.
@@ -222,10 +267,47 @@ class JSONAPISource(ReferenceSource):
             {'title': 'Test', 'content': None}
         """
         result: dict = {}
-        for field_name, jsonpath_expr in self._config.fields.items():
-            value = self._jsonpath_extract(data, jsonpath_expr)
-            result[field_name] = value
+        for field_name, spec in self._config.fields.items():
+            if isinstance(spec, str):
+                result[field_name] = self._jsonpath_extract(data, spec)
+            else:
+                result[field_name] = self._record_text(data, spec)
         return result
+
+    @staticmethod
+    def _record_text(data: dict, spec: Union[list[str], dict[str, str]]) -> Optional[str]:
+        """Render several fields of a record as lines of text, in configured order.
+
+        A mapping gives ``Label: value`` lines; a list gives bare values. Each
+        path is read as ``source_extra_fields`` reads one: its first match,
+        a list of values joined with spaces, and a field with no value left
+        out, label and all. Returns None when no field has a value.
+
+        This differs a little from a single-path ``content``, which keeps its
+        older reading through :meth:`_jsonpath_extract` for compatibility: a
+        list value there is written as Python prints it (``['K1', 'K2']``),
+        and a whitespace-only value is kept rather than dropped.
+
+        Examples:
+            >>> record = {"class": "2", "reg": "872.3690", "definition": "", "k": ["K1", "K2"]}
+            >>> print(JSONAPISource._record_text(
+            ...     record, {"Class": "$.class", "Definition": "$.definition", "Regulation": "$.reg"}))
+            Class: 2
+            Regulation: 872.3690
+            >>> print(JSONAPISource._record_text(record, ["$.reg", "$.k"]))
+            872.3690
+            K1 K2
+            >>> JSONAPISource._record_text(record, {"Missing": "$.nothing"}) is None
+            True
+        """
+        if isinstance(spec, dict):
+            values = extract_extra_fields(data, spec)
+            lines = [f"{label}: {value}" for label, value in values.items()]
+        else:
+            # Keyed by position, so a path listed twice is still read twice.
+            values = extract_extra_fields(data, {str(i): path for i, path in enumerate(spec)})
+            lines = list(values.values())
+        return "\n".join(lines) or None
 
     def _jsonpath_extract(self, data: dict, expression: str) -> Optional[str]:
         """Extract a single value using a JSONPath expression.

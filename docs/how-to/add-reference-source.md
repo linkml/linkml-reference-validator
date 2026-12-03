@@ -65,11 +65,13 @@ available.
 | Field | Required | Description |
 |-------|----------|-------------|
 | `url_template` | Yes | API URL with `{id}` placeholder |
-| `fields` | Yes | JSONPath expressions mapping to title, content, etc. `content` may also be a list or a labelled mapping (see [Quoting several fields](#quoting-several-fields)) |
+| `fields` | JSON sources | JSONPath expressions mapping to title, content, etc. `content` may also be a list or a labelled mapping (see [Quoting several fields](#quoting-several-fields)) |
 | `id_patterns` | No | Regex patterns for bare ID matching |
 | `headers` | No | HTTP headers (supports `${ENV_VAR}` interpolation) |
 | `store_raw_response` | No | Store full API response in metadata |
 | `content_type` | No | `abstract_only` or `full_text`; see [Quoting several fields](#quoting-several-fields) for the default |
+| `format` | No | `json` (the default), or `html` / `xml` for a page source; see [Page sources](#page-sources-html-or-xml) |
+| `title` | No | Page sources only: a title template with `{id}`, e.g. `"21 CFR {id}"` |
 
 ### Field Mappings
 
@@ -212,6 +214,59 @@ validation:
 the text it was cached with. After changing a source's `fields` or its
 `source_extra_fields`, re-fetch the entries you rely on with
 `linkml-reference-validator cache reference PREFIX:ID --force`.
+
+### Page sources (HTML or XML)
+
+Some references are web pages rather than JSON records. A `url:` reference
+can already quote them, but it is cited by its full URL. Set `format: html`
+or `format: xml` to cite such a page by a short identifier instead: `{id}`
+fills the URL template, and the response is read exactly as a `url:` page is
+(see [Validating URLs](validate-urls.md)). HTML and XML are flattened to
+readable text, so a quote can run across an inline tag, and a PDF is read for
+its text.
+
+```yaml
+sources:
+  CFR:
+    format: html
+    url_template: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?section={id}"
+    title: "21 CFR {id}"
+```
+
+Now `CFR:872.3275` fetches that section of the Code of Federal Regulations,
+and
+
+```bash
+linkml-reference-validator validate text \
+  "Identification. Zinc oxide-eugenol is a device composed of zinc oxide-eugenol" \
+  CFR:872.3275
+```
+
+validates, though the page sets `Identification.` in italics.
+
+- **`format`** says how to read a response whose content type and first
+  bytes say neither, such as XML served as `text/plain` with no `<?xml`
+  declaration. A response that does say what it is (`text/html`, an XML
+  declaration, a doctype) is read as what it says, whichever format you
+  declared. `html` and `xml` are the only page formats.
+- **`title`** is a template with `{id}`. Without it, the title is the page's
+  `citation_title` or `<title>`, and otherwise its URL, as for `url:`.
+- **Only `{id}`** is filled in, in both templates, and `url_template` must
+  use it. A source whose template names any other placeholder, or whose URL
+  has no `{id}`, is skipped with a warning.
+- **`id_patterns`** works as for JSON sources.
+- **Not taken:** `fields`, `headers`, `store_raw_response` and `content_type`
+  belong to JSON sources. A page source that sets one is skipped with a
+  warning rather than having it silently ignored, so credentials in
+  `headers` are never quietly left out. Pages that need request headers are
+  not supported yet.
+- **The cache.** Entries are cached under the short id, with the page URL as
+  `full_text_url`. An HTML or XML page carries the same `url_source_version`
+  stamp as a `url:` page, so a change to how pages are read refreshes both. A
+  page source that answers with a PDF is cached as `full_text_pdf` without
+  that stamp, as other PDF text is. A page source
+  and a JSON source may share a prefix in different files; the usual
+  precedence picks one ([Configuration File Locations](#configuration-file-locations)).
 
 ### Storing Raw Response
 

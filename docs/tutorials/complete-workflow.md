@@ -15,7 +15,7 @@ A validated gene function annotation system that:
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Basic understanding of YAML
 - Familiarity with command line
 - (Optional) NCBI API key for higher rate limits

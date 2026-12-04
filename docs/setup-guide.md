@@ -6,7 +6,7 @@ This guide walks you through setting up linkml-reference-validator from scratch,
 
 ### System Requirements
 
-- **Python 3.10 or higher** - Check with `python --version`
+- **Python 3.11 or higher** - Check with `python --version`
 - **pip or uv** - Package installer (uv is faster and recommended)
 - **Internet connection** - For fetching references from PubMed, Crossref, etc.
 

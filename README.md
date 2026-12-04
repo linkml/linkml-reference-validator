@@ -2,7 +2,7 @@
 
 [![Tests](https://img.shields.io/badge/tests-91%20passing-brightgreen)]()
 [![Coverage](https://img.shields.io/badge/coverage-86%25-green)]()
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)]()
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)]()
 
 Validate that supporting text quotes in your data actually appear in their cited references.
 

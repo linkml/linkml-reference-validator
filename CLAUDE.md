@@ -48,7 +48,7 @@ NEVER required, if you think you need them, it's likely a bad smell that your lo
 - **docs/** - MkDocs-managed documentation with Material theme
 
 ### Technology Stack
-- **Python 3.10+** with `uv` for dependency management
+- **Python 3.11+** with `uv` for dependency management
 - **LinkML** for data modeling (linkml-runtime)
 - **Typer** for CLI interface
 - **pytest** for testing

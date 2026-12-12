@@ -286,7 +286,8 @@ import sys
 CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
 # Anything that looks like an attempt at a marker: "[source:" in any case, or
 # "[source" followed by a quote before the next "]". An ordinary link such as
-# [Source code](https://...) doesn't match.
+# [Source code](https://...) doesn't match, but a rare link whose text starts
+# with "Source" and contains a quote is flagged.
 LOOSE = re.compile(r'\[\s*sources?(?:\s*:|\b[^\]\n]*["“])', re.IGNORECASE)
 ASSESSMENT = "[assessment]"
 BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")

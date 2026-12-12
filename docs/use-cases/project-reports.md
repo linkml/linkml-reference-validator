@@ -590,12 +590,14 @@ or delete the claim. Never edit a snapshot to make a check pass. Rerun until
 it passes.
 
 ## Hand over
-Show the PM the output of `scripts/report_claims.py review <report>` and say
-how many claims were checked and how many statements are tagged [assessment].
+Show the PM the output of `python3 scripts/report_claims.py review <report>`
+and say how many claims were checked and how many statements are tagged
+[assessment].
 
 ## Publish
-Only after the check passes and the PM has reviewed the table, run
-`scripts/report_claims.py strip <report> > <report-stem>.stakeholder.md`.
+Only after the PM has reviewed the table, run
+`scripts/check-report.sh <report> && python3 scripts/report_claims.py strip <report> > <report-stem>.stakeholder.md`,
+so a report that fails the check is never stripped.
 Don't edit or rephrase the stripped copy. If the wording must change, change
 the checked report and check again.
 ```

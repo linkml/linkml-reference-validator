@@ -13,6 +13,33 @@ For the background and the reasoning behind the conventions, see
 This guide assumes every source is a local markdown file. Other kinds of
 source are covered under [Going further](#going-further).
 
+## Who does what
+
+Two parties appear in this guide:
+
+- **You** are the person responsible for the report, such as a project
+  manager. You set things up once, keep `sources/` up to date, review the
+  claims, and send the report.
+- **The agent** is the AI assistant that drafts the report. It adds the
+  markers, runs the checks, fixes what fails, and makes the copy to send.
+
+| Step | Who | When |
+| --- | --- | --- |
+| [Before you start](#before-you-start) | You | Once |
+| [1. Put your sources in one folder](#1-put-your-sources-in-one-folder) | You | Whenever a source changes |
+| [2. Add a source marker to each claim](#2-add-a-source-marker-to-each-claim) | The agent | While drafting |
+| [3. Run the check](#3-run-the-check) | The agent | After each draft |
+| [4. Fix the failures](#4-fix-the-failures) | The agent | After each failed check |
+| [5. Catch markers the check skips](#5-catch-markers-the-check-skips) | You save the script once; the agent runs it | After each draft |
+| [6. Run both checks with one command](#6-run-both-checks-with-one-command) | You save the script once; the agent runs it | After each draft |
+| [7. Review each claim beside its excerpt](#7-review-each-claim-beside-its-excerpt) | You | Before sending |
+| [8. Make the copy to send](#8-make-the-copy-to-send) | The agent, or you | Before sending |
+
+Without an agent, you do every step yourself, and the steps are the same. With
+a skill or a hook, you never type the commands in steps 3 to 8 (see
+[Let the agent run the steps](#let-the-agent-run-the-steps)). They're shown so
+you can see what runs.
+
 ## Before you start
 
 You need:
@@ -87,7 +114,7 @@ Three rules for this folder:
   people, or from export scripts.
 - **Write numbers into a file with a script.** Don't let the agent count. A
   claim like "200 diseases" should quote a file that a script generated.
-- **Don't edit a source to make a check pass.** If a source is wrong, fix it
+- **Nobody edits a source to make a check pass.** If a source is wrong, fix it
   for its own sake and record why.
 
 LRV reads `file:` references straight from disk and never copies them into its
@@ -96,8 +123,8 @@ cache, so private notes stay in your project (see
 
 ## 2. Add a source marker to each claim
 
-In the report, follow each factual claim with a marker giving the file and the
-exact words the claim rests on:
+While drafting, the agent follows each factual claim with a marker giving the
+file and the exact words the claim rests on:
 
 ```text
 <claim> [source: file:<path> "<excerpt>"]
@@ -123,7 +150,9 @@ For example, `reports/2026-11-monthly.md`:
 
 Two of these claims are wrong. Step 3 finds them.
 
-Follow these rules when writing markers:
+These are the rules for writing markers. Put them in the agent's
+instructions, such as the [skill](#let-the-agent-run-the-steps), and follow
+them yourself when you edit a report:
 
 - **Start the path with `file:`** and write it relative to the project root.
 - **Copy the excerpt word for word**, in straight `"..."` or curly `“...”`
@@ -142,7 +171,7 @@ Follow these rules when writing markers:
 
 ## 3. Run the check
 
-From the project root:
+The agent runs this from the project root:
 
 ```bash
 linkml-reference-validator validate text-file reports/2026-11-monthly.md \
@@ -189,8 +218,9 @@ otherwise.
 
 ## 4. Fix the failures
 
-Fix a failure by going back to the source, never by editing the excerpt until
-it passes.
+The agent fixes each failure by going back to the source, never by editing
+the excerpt until it passes. The table says what each message means and what
+to do.
 
 | Message | Cause | What to do |
 | --- | --- | --- |
@@ -198,12 +228,12 @@ it passes.
 | `Text part occurs only inside longer words: '...'` | The excerpt starts or ends partway through a word or number, for example `"Open issues: 1"` against `Open issues: 12`. | Quote whole words and whole numbers. |
 | `Could not fetch reference: file:...`, after `File not found: ...` | The file doesn't exist at that path. | Fix the path, or run the command from the project root. If the cited file was never written, the claim has no source. |
 | `Could not fetch reference: sources/...`, after `No source found for reference type: ...` | The path has no `file:` prefix. | Add `file:`. |
-| `No matches found in file.` | The regex found no markers at all. | Check the marker syntax with step 5. This case exits with status 0, so it can look like a pass. |
+| `No matches found in file.` | The regex found no markers at all. | Check the marker syntax with step 5. This case exits with status 0, so it can look like a pass, but the lint in step 5 fails. |
 
 In the example, the meeting notes say Bob expects to merge "by 25 Nov", and
-that Carla "will review the loader PR once it exists". So correct the date in
-the claim and the excerpt, and delete the Carla claim. Then run the check
-again:
+that Carla "will review the loader PR once it exists". So the agent corrects
+the date in the claim and the excerpt, deletes the Carla claim, and runs the
+check again:
 
 ```text
 Validation Summary:
@@ -231,9 +261,18 @@ all skipped:
 The first has a capital S, the second has a double quote inside the excerpt,
 and the third is split across two lines.
 
-Save this script as `scripts/report_claims.py`. Its `lint` mode finds markers
-the check would skip, and bullets that have neither a marker nor
-`[assessment]`. Its other two modes are used in steps 7 and 8.
+You save this script once, as `scripts/report_claims.py`. Its `lint` mode
+fails on three things:
+
+- a marker the check would skip
+- a bullet with neither a marker nor `[assessment]`
+- a report with no well-formed markers at all, which the check would pass with
+  `No matches found in file.`
+
+It counts `[source:` in any case, or `[source` followed by a quote, as an
+attempted marker. An ordinary link such as `[Source code](https://…)` isn't
+flagged. A mistyped mode stops with a usage message. The other two modes are
+used in steps 7 and 8.
 
 ```python
 """Lint, strip, or tabulate [source: ...] claim markers in a markdown report.
@@ -245,13 +284,17 @@ import sys
 
 # Keep this identical to the --regex passed to `validate text-file`.
 CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
-LOOSE = re.compile(r"\[\s*sources?\b", re.IGNORECASE)
+# Anything that looks like an attempt at a marker: "[source:" in any case, or
+# "[source" followed by a quote before the next "]". An ordinary link such as
+# [Source code](https://...) doesn't match.
+LOOSE = re.compile(r'\[\s*sources?(?:\s*:|\b[^\]\n]*["“])', re.IGNORECASE)
 ASSESSMENT = "[assessment]"
 BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+MODES = ("lint", "strip", "review")
 
 
 def lint(text: str) -> list[str]:
-    """Report markers the regex will skip, and bullets with no marker."""
+    """Report skipped markers, bullets with no marker, and a report with no markers."""
     problems = []
     for n, line in enumerate(text.splitlines(), start=1):
         strict = len(CLAIM.findall(line))
@@ -260,6 +303,8 @@ def lint(text: str) -> list[str]:
             problems.append(f"line {n}: malformed [source: ...] marker (will not be checked)")
         elif BULLET.match(line) and not strict and ASSESSMENT not in line:
             problems.append(f"line {n}: bullet has no [source: ...] and no {ASSESSMENT}")
+    if not CLAIM.search(text):
+        problems.append("no well-formed [source: ...] markers, so nothing would be checked")
     return problems
 
 
@@ -283,6 +328,8 @@ def review(text: str) -> str:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in MODES:
+        sys.exit("usage: report_claims.py {lint|strip|review} REPORT.md")
     mode, path = sys.argv[1], sys.argv[2]
     text = open(path, encoding="utf-8").read()
     problems = lint(text)
@@ -296,7 +343,8 @@ if __name__ == "__main__":
         sys.stdout.write(review(text))
 ```
 
-Run it on a report with those three markers:
+The agent runs it after each draft. On a report with only those three
+markers:
 
 ```bash
 python3 scripts/report_claims.py lint reports/skipped.md
@@ -306,13 +354,14 @@ python3 scripts/report_claims.py lint reports/skipped.md
 reports/skipped.md: line 1: malformed [source: ...] marker (will not be checked)
 reports/skipped.md: line 2: malformed [source: ...] marker (will not be checked)
 reports/skipped.md: line 3: malformed [source: ...] marker (will not be checked)
+reports/skipped.md: no well-formed [source: ...] markers, so nothing would be checked
 ```
 
 It exits with status 1 when it finds a problem.
 
 ## 6. Run both checks with one command
 
-Save this as `scripts/check-report.sh` and make it executable
+You save this once as `scripts/check-report.sh` and make it executable
 (`chmod +x scripts/check-report.sh`):
 
 ```bash
@@ -327,8 +376,8 @@ linkml-reference-validator validate text-file "$1" \
 ```
 
 The script moves to the project root first, so the `file:` paths resolve
-wherever it's called from. Give it a report path relative to the project root,
-or an absolute one:
+wherever it's called from. From then on, the agent runs one command per draft,
+with a report path relative to the project root or an absolute one:
 
 ```bash
 scripts/check-report.sh reports/2026-11-monthly.md
@@ -345,8 +394,8 @@ follows from its excerpt. This passes, because the excerpt is real:
 - Bob will merge by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 25 Nov"].
 ```
 
-So before sending, someone reads each claim beside its excerpt. The `review`
-mode lists them:
+So before sending, you read each claim beside its excerpt. The agent can list
+them for you with the `review` mode:
 
 ```bash
 python3 scripts/report_claims.py review reports/2026-11-monthly.md
@@ -364,10 +413,12 @@ This takes far less time than rereading the sources.
 
 ## 8. Make the copy to send
 
-Strip the markers with the script:
+Once you've reviewed the claims, the agent, or you, strips the markers.
+`strip` runs the lint but not LRV, so chain it after the full check. Then a
+report that fails is never stripped:
 
 ```bash
-python3 scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
+scripts/check-report.sh reports/2026-11-monthly.md && python3 scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
 ```
 
 ```markdown
@@ -386,9 +437,9 @@ python3 scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026
 ```
 
 Only the markers are removed, so the copy says exactly what was checked. Don't
-ask an agent to tidy or reword it: that can put back the kind of claim you just
-removed. To change the wording, edit the checked report, run steps 6 to 8
-again, and strip it again.
+have the agent tidy or reword it: that can put back the kind of claim the check
+just removed. To change the wording, edit the checked report and repeat steps 6
+to 8.
 
 ## Let the agent run the steps
 
@@ -401,7 +452,7 @@ Nobody needs to remember these commands.
   [draft skill](../use-cases/project-reports.md#a-skill-for-the-agent-proposed).
 - **A Claude Code hook** runs `scripts/check-report.sh` every time the agent
   writes or edits a file in `reports/`, and hands any failures back to the
-  agent. The agent can't skip a hook. See
+  agent. The agent can't skip a hook. The hook script needs `jq`. See
   [Run it automatically with a Claude Code hook](../use-cases/project-reports.md#run-it-automatically-with-a-claude-code-hook).
 
 ## Going further

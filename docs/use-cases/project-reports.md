@@ -441,77 +441,21 @@ skipped without a warning:
 ```
 
 Two of those three excerpts are false. So the regex check needs a companion
-that counts loose matches of `[source` against strict ones.
+that looks for anything resembling a marker and compares it with what the regex
+found.
 
-**Proposed:** `report_claims.py`, a single script that lints markers, strips
-them, and builds a review table. It keeps its regex identical to the one passed
-to LRV:
+**Proposed:** `report_claims.py`, a small script that lints markers, strips
+them and builds a review table, using the same regex as the LRV command. Its
+`lint` mode also fails on a bullet with neither a marker nor `[assessment]`,
+and on a report with no well-formed markers at all. The script, and
+`check-report.sh`, which runs the lint and the LRV check together, are listed
+in full in
+[Checking a Markdown Report Against Local Sources](../how-to/check-markdown-reports.md#5-catch-markers-the-check-skips).
 
-```python
-"""Lint, strip, or tabulate [source: ...] claim markers in a markdown report.
-
-Usage: python report_claims.py {lint|strip|review} REPORT.md
-"""
-import re
-import sys
-
-# Keep this identical to the --regex passed to `validate text-file`.
-CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
-LOOSE = re.compile(r"\[\s*sources?\b", re.IGNORECASE)
-ASSESSMENT = "[assessment]"
-BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
-
-
-def lint(text: str) -> list[str]:
-    """Report markers the regex will skip, and bullets with no marker."""
-    problems = []
-    for n, line in enumerate(text.splitlines(), start=1):
-        strict = len(CLAIM.findall(line))
-        loose = len(LOOSE.findall(line))
-        if loose > strict:
-            problems.append(f"line {n}: malformed [source: ...] marker (will not be checked)")
-        elif BULLET.match(line) and not strict and ASSESSMENT not in line:
-            problems.append(f"line {n}: bullet has no [source: ...] and no {ASSESSMENT}")
-    return problems
-
-
-def strip(text: str) -> str:
-    """Remove every marker and [assessment] tag, leaving the prose untouched."""
-    text = re.sub(r"[ \t]*" + CLAIM.pattern, "", text)
-    return re.sub(r"[ \t]*" + re.escape(ASSESSMENT), "", text)
-
-
-def review(text: str) -> str:
-    """One table row per marker: the claim it follows, and what it rests on."""
-    rows = ["| Line | Claim | Excerpt | Source |", "| --- | --- | --- | --- |"]
-    for n, line in enumerate(text.splitlines(), start=1):
-        start = 0
-        for m in CLAIM.finditer(line):
-            claim = strip(BULLET.sub("", line[start : m.start()])).strip()
-            cells = [str(n), claim, m.group(2), f"`{m.group(1)}`"]
-            rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
-            start = m.end()
-    return "\n".join(rows) + "\n"
-
-
-if __name__ == "__main__":
-    mode, path = sys.argv[1], sys.argv[2]
-    text = open(path, encoding="utf-8").read()
-    problems = lint(text)
-    for p in problems:
-        print(f"{path}: {p}", file=sys.stderr)
-    if problems:
-        sys.exit(1)
-    if mode == "strip":
-        sys.stdout.write(strip(text))
-    elif mode == "review":
-        sys.stdout.write(review(text))
-```
-
-On the test file:
+On the 8-marker test file, where the three markers above are lines 6 to 8:
 
 ```bash
-python report_claims.py lint reports/brittle.md
+python3 scripts/report_claims.py lint reports/brittle.md
 ```
 
 ```text
@@ -520,26 +464,14 @@ reports/brittle.md: line 7: malformed [source: ...] marker (will not be checked)
 reports/brittle.md: line 8: malformed [source: ...] marker (will not be checked)
 ```
 
-Wrap the two checks in one script that the agent runs before saying the report
-is done:
-
-```bash
-#!/usr/bin/env bash
-# scripts/check-report.sh REPORT.md
-set -euo pipefail
-python scripts/report_claims.py lint "$1"
-linkml-reference-validator validate text-file "$1" \
-  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
-  --ref-group 1 --text-group 2
-```
-
 ### Run it automatically with a Claude Code hook
 
 A Claude Code hook is a command that Claude Code itself runs at a fixed point,
 such as after every file edit. The agent can't forget or skip it, as it might a
 step in a skill. This hook checks a report each time the agent writes or edits
-one. When the check fails, the hook exits with status 2, and Claude Code passes
-the failures back to the agent to fix. In `.claude/settings.json`:
+one, by running `scripts/check-report.sh` from the how-to. When the check
+fails, the hook exits with status 2, and Claude Code passes the failures back
+to the agent to fix. The hook script needs `jq`. In `.claude/settings.json`:
 
 ```json
 {
@@ -563,15 +495,16 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 f=$(jq -r '.tool_input.file_path // empty')
 case "$f" in
   *.stakeholder.md) exit 0 ;;
-  */reports/*.md | reports/*.md) ;;
+  "$PWD"/reports/*.md | reports/*.md) ;;
   *) exit 0 ;;
 esac
 scripts/check-report.sh "$f" >&2 || exit 2
 ```
 
 Tried on the example files: it exits 2 with the failures for the draft and for
-the file with malformed markers, and exits 0 for the fixed report and for files
-outside `reports/`. A Stop hook, which runs when the agent tries to finish, can
+the file with malformed markers. It exits 0 for the fixed report, and for files
+outside the project's `reports/` folder, including a `reports/` folder nested
+under `sources/`. A Stop hook, which runs when the agent tries to finish, can
 act as a final gate in the same way.
 
 ## 6. Review and publish
@@ -591,10 +524,11 @@ act as a final gate in the same way.
 ### Stakeholder copy
 
 The copy that goes out is the checked report with the markers removed, and
-nothing else changed:
+nothing else changed. `strip` runs the lint but not LRV, so it's chained after
+the full check, and a report that fails is never stripped:
 
 ```bash
-python scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
+scripts/check-report.sh reports/2026-11-monthly.md && python3 scripts/report_claims.py strip reports/2026-11-monthly.md > reports/2026-11-monthly.stakeholder.md
 ```
 
 ```markdown

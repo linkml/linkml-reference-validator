@@ -27,6 +27,7 @@ from linkml_reference_validator.models import (
 
 URL_TEMPLATE = "https://api.fda.gov/device/510k.json?search=k_number:{id}"
 REQUESTS_GET = "linkml_reference_validator.etl.sources.utils.requests.get"
+ACQUIRER = "linkml_reference_validator.etl.sources.url.ContentAcquirer"
 
 
 @pytest.fixture
@@ -121,6 +122,23 @@ def test_configured_source_is_sent_only_the_identifier(
     assert mock_get.call_args.args[0] == URL_TEMPLATE.format(id="K223182")
     assert reference is not None
     assert reference.title == "A device"
+
+
+@patch(ACQUIRER)
+def test_page_source_is_sent_only_the_identifier(mock_acquirer, fetcher, restore_registry):
+    mock_acquirer.return_value.fetch_bytes.return_value = (
+        b"<html><body><p>A device</p></body></html>",
+        "text/html",
+    )
+    register_page_source(page_config("FDA_510K"))
+
+    reference = fetcher.fetch("FDA_510K:K223182")
+
+    requested = mock_acquirer.return_value.fetch_bytes.call_args.args[0]
+    assert requested == "https://x.org/K223182"
+    assert reference is not None
+    assert reference.reference_id == "FDA_510K:K223182"
+    assert "A device" in reference.content
 
 
 @patch(REQUESTS_GET)

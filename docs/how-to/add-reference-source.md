@@ -64,8 +64,8 @@ available.
 
 The key of each `sources:` entry is the prefix its references are written
 with. It must start with a letter or underscore, and may contain letters,
-digits, `_`, `.` and `-`: `MGNIFY`, `FDA_510K` and `ISO.3166` all work. Case
-is ignored when references are matched.
+digits, `_`, `.` and `-`, but not end in `.` or `-`: `MGNIFY`, `FDA_510K` and
+`ISO.3166` all work. Case is ignored when references are matched.
 
 Write the reference with a colon, as in `FDA_510K:K223182`. A space also works
 (`PMID 12345678`), but only after a prefix made of letters and underscores, so

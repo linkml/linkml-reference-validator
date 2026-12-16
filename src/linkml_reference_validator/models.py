@@ -13,10 +13,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 #: A reference prefix: a letter or underscore, then letters, digits, ``_``,
-#: ``.`` or ``-`` (``PMID``, ``FDA_510K``, ``iso.3166``). Everything that splits
+#: ``.`` or ``-``, not ending in ``.`` or ``-`` (``PMID``, ``FDA_510K``,
+#: ``iso.3166``, but not ``e.g.``). Everything that splits
 #: a reference id, matches one to a source, or names a source uses this, so a
 #: source can't be configured under a prefix its references never split on.
-REFERENCE_PREFIX_PATTERN = r"[A-Za-z_][A-Za-z0-9_.-]*"
+REFERENCE_PREFIX_PATTERN = r"[A-Za-z_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
 
 #: A prefix that may also be followed by whitespace (``PMID 123``). One with a
 #: digit, dot or hyphen needs a colon, so ``Table2 shows`` stays free text.
@@ -32,13 +33,13 @@ def reference_prefix_problem(prefix: object) -> Optional[str]:
         >>> reference_prefix_problem("iso.3166") is None
         True
         >>> reference_prefix_problem("510K")
-        "prefix must start with a letter or underscore and contain only letters, digits, '_', '.' and '-'"
+        "prefix must start with a letter or underscore, contain only letters, digits, '_', '.' and '-', and not end in '.' or '-'"
     """
     if isinstance(prefix, str) and re.fullmatch(REFERENCE_PREFIX_PATTERN, prefix):
         return None
     return (
-        "prefix must start with a letter or underscore and contain only "
-        "letters, digits, '_', '.' and '-'"
+        "prefix must start with a letter or underscore, contain only "
+        "letters, digits, '_', '.' and '-', and not end in '.' or '-'"
     )
 
 

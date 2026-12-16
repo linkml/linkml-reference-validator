@@ -72,6 +72,11 @@ def page_config(prefix):
         ("Table2 shows: x", ("UNKNOWN", "Table2 shows: x")),
         ("10.1234/x:y", ("UNKNOWN", "10.1234/x:y")),
         ("510K:K223182", ("UNKNOWN", "510K:K223182")),
+        # ... or one that ends in punctuation, as an abbreviation does
+        ("e.g.:thing", ("UNKNOWN", "e.g.:thing")),
+        ("FOO-:x", ("UNKNOWN", "FOO-:x")),
+        # Can't be told from a prefix such as iso.3166, so it does split
+        ("Fig.1:x", ("FIG.1", "x")),
     ],
 )
 def test_parse_reference_id(fetcher, reference_id, expected):
@@ -144,7 +149,7 @@ def test_sources_match_the_separators_the_parser_splits(
 
 
 @pytest.mark.parametrize("make_config", [json_config, page_config])
-@pytest.mark.parametrize("prefix", ["510K", "my source", "a/b", "a:b", "", "FDA\n", 510])
+@pytest.mark.parametrize("prefix", ["510K", "my source", "a/b", "a:b", "", "FDA\n", "FOO.", "FOO-", 510])
 def test_unusable_prefix_is_refused(make_config, prefix):
     with pytest.raises(ValueError, match="prefix must start with a letter"):
         make_config(prefix)

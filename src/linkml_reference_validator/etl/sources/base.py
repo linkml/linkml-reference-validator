@@ -23,6 +23,8 @@ from linkml_reference_validator.models import (
 
 logger = logging.getLogger(__name__)
 
+_SPACE_SEPARATED_PREFIX = re.compile(SPACE_SEPARATED_PREFIX_PATTERN)
+
 
 def has_prefix(reference_id: str, prefix: str) -> bool:
     """Whether ``reference_id`` is written with ``prefix``, ignoring case.
@@ -39,7 +41,7 @@ def has_prefix(reference_id: str, prefix: str) -> bool:
         >>> has_prefix("FDA_510K K223182", "FDA_510K")
         False
     """
-    separator = r"[:\s]" if re.fullmatch(SPACE_SEPARATED_PREFIX_PATTERN, prefix) else ":"
+    separator = r"[:\s]" if _SPACE_SEPARATED_PREFIX.fullmatch(prefix) else ":"
     return bool(re.match(rf"^{re.escape(prefix)}{separator}", reference_id, re.IGNORECASE))
 
 

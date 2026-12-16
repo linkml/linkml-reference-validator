@@ -64,10 +64,12 @@ def _split_reference_id(reference_id: str) -> tuple[Optional[str], Optional[str]
         ('PMID', '123')
         >>> _split_reference_id("url:https://x/y")
         ('url', 'https://x/y')
+        >>> _split_reference_id("FDA_510K:K223182")
+        ('FDA_510K', 'K223182')
         >>> _split_reference_id("nope")
         (None, None)
     """
-    match = re.match(r"^([A-Za-z_]+):(.+)$", reference_id.strip())
+    match = re.match(r"^([A-Za-z_][A-Za-z0-9_.-]*):(.+)$", reference_id.strip())
     if match:
         return match.group(1), match.group(2)
     return None, None

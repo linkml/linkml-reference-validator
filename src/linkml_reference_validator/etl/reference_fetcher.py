@@ -1479,15 +1479,20 @@ class ReferenceFetcher:
         if NCT_ID_PATTERN.fullmatch(stripped):
             stripped = f"clinicaltrials:{stripped}"
 
-        # Standard prefix:identifier format
-        match = re.match(r"^([A-Za-z_]+)[:\s]+(.+)$", stripped)
+        # Standard prefix:identifier format. A letters-only prefix may be
+        # followed by a colon or whitespace ("PMID 123"); a prefix with digits,
+        # dots or hyphens ("FDA_510K", "ISO.20795") needs a colon, so free text
+        # such as "Table2 shows" is not read as a prefix.
+        match = re.match(
+            r"^(?:([A-Za-z_]+)[:\s]+|([A-Za-z_][A-Za-z0-9_.-]*):)(.+)$", stripped
+        )
         if match:
-            prefix = match.group(1)
+            prefix = match.group(1) or match.group(2)
             # Match the canonical prefix used by the source and prefix aliases.
             prefix = self._normalize_prefix(prefix)
             if apply_prefix_map:
                 prefix = self._apply_prefix_map(prefix)
-            identifier = match.group(2).strip()
+            identifier = match.group(3).strip()
             if prefix == "clinicaltrials" and NCT_ID_PATTERN.fullmatch(identifier):
                 identifier = identifier.upper()
             return prefix, identifier

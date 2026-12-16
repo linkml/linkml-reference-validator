@@ -12,6 +12,36 @@ from jsonpath_ng.exceptions import JsonPathParserError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+#: A reference prefix: a letter or underscore, then letters, digits, ``_``,
+#: ``.`` or ``-`` (``PMID``, ``FDA_510K``, ``iso.3166``). Everything that splits
+#: a reference id, matches one to a source, or names a source uses this, so a
+#: source can't be configured under a prefix its references never split on.
+REFERENCE_PREFIX_PATTERN = r"[A-Za-z_][A-Za-z0-9_.-]*"
+
+#: A prefix that may also be followed by whitespace (``PMID 123``). One with a
+#: digit, dot or hyphen needs a colon, so ``Table2 shows`` stays free text.
+SPACE_SEPARATED_PREFIX_PATTERN = r"[A-Za-z_]+"
+
+
+def reference_prefix_problem(prefix: object) -> Optional[str]:
+    """Say why ``prefix`` can't name a reference source, or None when it can.
+
+    Examples:
+        >>> reference_prefix_problem("FDA_510K") is None
+        True
+        >>> reference_prefix_problem("iso.3166") is None
+        True
+        >>> reference_prefix_problem("510K")
+        "prefix must start with a letter or underscore and contain only letters, digits, '_', '.' and '-'"
+    """
+    if isinstance(prefix, str) and re.fullmatch(REFERENCE_PREFIX_PATTERN, prefix):
+        return None
+    return (
+        "prefix must start with a letter or underscore and contain only "
+        "letters, digits, '_', '.' and '-'"
+    )
+
+
 class ValidationSeverity(str, Enum):
     """Severity levels for validation results."""
 
@@ -998,8 +1028,9 @@ class JSONAPISourceConfig:
         """Apply the checks the YAML loader applies, so a config built in code meets them too.
 
         Raises:
-            ValueError: A ``fields`` entry is malformed, or ``content_type`` is
-                not one of :data:`JSON_API_CONTENT_TYPES`.
+            ValueError: ``prefix`` is not a usable reference prefix, a
+                ``fields`` entry is malformed, or ``content_type`` is not one
+                of :data:`JSON_API_CONTENT_TYPES`.
 
         Examples:
             >>> JSONAPISourceConfig(prefix="X", url_template="https://x/{id}",
@@ -1008,6 +1039,9 @@ class JSONAPISourceConfig:
             ...
             ValueError: JSON API source 'X': field 'title' must be a JSONPath string (only content takes a list or mapping)
         """
+        prefix_problem = reference_prefix_problem(self.prefix)
+        if prefix_problem:
+            raise ValueError(f"JSON API source {self.prefix!r}: {prefix_problem}")
         for field_name, spec in self.fields.items():
             problem = json_api_field_problem(field_name, spec)
             if problem:
@@ -1112,12 +1146,16 @@ class PageSourceConfig:
     id_patterns: list[str] = field(default_factory=list)  # Regex patterns for bare ID matching
 
     def __post_init__(self) -> None:
-        """Check the format and both templates.
+        """Check the prefix, the format and both templates.
 
         Raises:
-            ValueError: ``format`` is not one of :data:`PAGE_SOURCE_FORMATS`, or
-                a template is malformed or uses a placeholder other than ``{id}``.
+            ValueError: ``prefix`` is not a usable reference prefix, ``format``
+                is not one of :data:`PAGE_SOURCE_FORMATS`, or a template is
+                malformed or uses a placeholder other than ``{id}``.
         """
+        prefix_problem = reference_prefix_problem(self.prefix)
+        if prefix_problem:
+            raise ValueError(f"page source {self.prefix!r}: {prefix_problem}")
         if isinstance(self.format, str):
             self.format = self.format.lower()
         if self.format not in PAGE_SOURCE_FORMATS:

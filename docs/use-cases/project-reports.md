@@ -508,8 +508,16 @@ scripts/check-report.sh "$f" >&2 || exit 2
 Tried on the example files: it exits 2 with the failures for the draft and for
 the file with malformed markers. It exits 0 for the fixed report, and for files
 outside the project's `reports/` folder, including a `reports/` folder nested
-under `sources/`. A Stop hook, which runs when the agent tries to finish, can
-act as a final gate in the same way.
+under `sources/`.
+
+**This hook has a gap.** `Write|Edit` matches only Claude Code's file tools. If
+the agent creates the report with a shell command, such as
+`cat > reports/2026-11-monthly.md`, the hook doesn't run and the report isn't
+checked. A Stop hook, which runs when the agent tries to finish, can close the
+gap. It isn't given a file path, so its script has to find the reports to check
+itself. The `check-report.sh … && … strip` command under
+[Stakeholder copy](#stakeholder-copy) also checks the report again before
+anything is sent.
 
 ## 6. Review and publish
 

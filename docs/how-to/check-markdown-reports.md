@@ -487,8 +487,9 @@ Nobody needs to remember these commands.
   to "check the November report". See the
   [draft skill](../use-cases/project-reports.md#a-skill-for-the-agent-proposed).
 - **A Claude Code hook** runs `scripts/check-report.sh` every time the agent
-  writes or edits a file in `reports/`, and hands any failures back to the
-  agent. The agent can't skip a hook. The hook script needs `jq`. See
+  writes or edits a file in `reports/` with its file tools, and hands any
+  failures back to the agent. It doesn't run when the agent writes the report
+  with a shell command. The hook script needs `jq`. See
   [Run it automatically with a Claude Code hook](../use-cases/project-reports.md#run-it-automatically-with-a-claude-code-hook).
 
 ## Going further

@@ -146,6 +146,7 @@ For example, `reports/2026-11-monthly.md`:
 - Bob expects to merge the schema change by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 20 Nov"].
 - Carla has already approved the loader PR [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
 - Loader work may slip into January [assessment].
+- Carla hasn't said when she can review the loader PR [unsourced: asked by email on 27 Nov, no reply yet].
 ```
 
 Two of these claims are wrong. Step 3 finds them.
@@ -168,6 +169,10 @@ them yourself when you edit a report:
   `"1431"`.
 - **Tag opinions and forecasts with `[assessment]`** instead of a source. The
   check in step 5 then knows the statement was left unsourced on purpose.
+- **Tag facts that have nothing to quote with `[unsourced: <reason>]`**, such
+  as "no reply yet". Keep the tag on one line, with no `]` in the reason. It's
+  for facts no document records, not a way around a failed check: nothing
+  verifies the claim, so you see the reason in step 7.
 
 ## 3. Run the check
 
@@ -264,8 +269,9 @@ and the third is split across two lines.
 You save this script once, as `scripts/report_claims.py`. Its `lint` mode
 fails on three things:
 
-- a marker the check would skip
-- a bullet with neither a marker nor `[assessment]`
+- a marker the check would skip, or a malformed `[unsourced: ...]` tag, such as
+  one with no reason
+- a bullet with no marker, `[assessment]` or `[unsourced: ...]`
 - a report with no well-formed markers at all, which the check would pass with
   `No matches found in file.`
 
@@ -290,39 +296,55 @@ CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
 # with "Source" and contains a quote is flagged.
 LOOSE = re.compile(r'\[\s*sources?(?:\s*:|\b[^\]\n]*["“])', re.IGNORECASE)
 ASSESSMENT = "[assessment]"
+# A fact with nothing to quote, and why: "[unsourced: no reply yet]".
+UNSOURCED = re.compile(r"\[unsourced:[ \t]*([^\s\]][^\]\n]*)\]")
+LOOSE_UNSOURCED = re.compile(r"\[\s*unsourced\b", re.IGNORECASE)
+CLAIM_OR_UNSOURCED = re.compile(f"{CLAIM.pattern}|{UNSOURCED.pattern}")
 BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
 MODES = ("lint", "strip", "review")
 
 
 def lint(text: str) -> list[str]:
-    """Report skipped markers, bullets with no marker, and a report with no markers."""
+    """Report malformed markers and tags, untagged bullets, and a report with no markers."""
     problems = []
     for n, line in enumerate(text.splitlines(), start=1):
         strict = len(CLAIM.findall(line))
         loose = len(LOOSE.findall(line))
+        unsourced = len(UNSOURCED.findall(line))
+        if len(LOOSE_UNSOURCED.findall(line)) > unsourced:
+            problems.append(f"line {n}: malformed [unsourced: <reason>] tag")
         if loose > strict:
             problems.append(f"line {n}: malformed [source: ...] marker (will not be checked)")
-        elif BULLET.match(line) and not strict and ASSESSMENT not in line:
-            problems.append(f"line {n}: bullet has no [source: ...] and no {ASSESSMENT}")
+        elif BULLET.match(line) and not (
+            strict or ASSESSMENT in line or LOOSE_UNSOURCED.search(line)
+        ):
+            problems.append(
+                f"line {n}: bullet has no [source: ...], {ASSESSMENT} or [unsourced: ...]"
+            )
     if not CLAIM.search(text):
         problems.append("no well-formed [source: ...] markers, so nothing would be checked")
     return problems
 
 
 def strip(text: str) -> str:
-    """Remove every marker and [assessment] tag, leaving the prose untouched."""
+    """Remove every marker and tag, leaving the prose untouched."""
     text = re.sub(r"[ \t]*" + CLAIM.pattern, "", text)
+    text = re.sub(r"[ \t]*" + UNSOURCED.pattern, "", text)
     return re.sub(r"[ \t]*" + re.escape(ASSESSMENT), "", text)
 
 
 def review(text: str) -> str:
-    """One table row per marker: the claim it follows, and what it rests on."""
+    """One table row per marker or [unsourced: ...] tag: the claim, and what it rests on."""
     rows = ["| Line | Claim | Excerpt | Source |", "| --- | --- | --- | --- |"]
     for n, line in enumerate(text.splitlines(), start=1):
         start = 0
-        for m in CLAIM.finditer(line):
+        for m in CLAIM_OR_UNSOURCED.finditer(line):
             claim = strip(BULLET.sub("", line[start : m.start()])).strip()
-            cells = [str(n), claim, m.group(2), f"`{m.group(1)}`"]
+            if m.group(1):
+                evidence = [m.group(2), f"`{m.group(1)}`"]
+            else:
+                evidence = [f"None: {m.group(3)}", "**Unsourced**"]
+            cells = [str(n), claim, *evidence]
             rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
             start = m.end()
     return "\n".join(rows) + "\n"
@@ -409,8 +431,11 @@ python3 scripts/report_claims.py review reports/2026-11-monthly.md
 | 6 | because Ann is waiting for Bob to merge the synonym-type schema change | Ann can't start the MONDO loader until Bob merges the schema change for synonym types | `file:sources/meetings/2026-11-18-weekly-sync.md` |
 | 7 | The December release moves to 12 Dec | slip the December release to 12 Dec | `file:sources/meetings/2026-11-18-weekly-sync.md` |
 | 11 | Bob expects to merge the schema change by 25 Nov | Bob expects to merge it by 25 Nov | `file:sources/meetings/2026-11-18-weekly-sync.md` |
+| 13 | Carla hasn't said when she can review the loader PR | None: asked by email on 27 Nov, no reply yet | **Unsourced** |
 
-This takes far less time than rereading the sources.
+This takes far less time than rereading the sources. An **Unsourced** row has
+no excerpt to compare: LRV hasn't checked it, so decide whether the reason is
+good enough to send the claim without a source.
 
 ## 8. Make the copy to send
 
@@ -435,9 +460,12 @@ scripts/check-report.sh reports/2026-11-monthly.md && python3 scripts/report_cla
 
 - Bob expects to merge the schema change by 25 Nov.
 - Loader work may slip into January.
+- Carla hasn't said when she can review the loader PR.
 ```
 
-Only the markers are removed, so the copy says exactly what was checked. Don't
+Only the markers and tags are removed, so the copy says exactly what was
+checked and reviewed. It no longer shows which claims were unsourced: if
+readers should know, say so in the prose. Don't
 have the agent tidy or reword it: that can put back the kind of claim the check
 just removed. To change the wording, edit the checked report and repeat steps 6
 to 8.

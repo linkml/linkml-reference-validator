@@ -85,6 +85,7 @@ The issue 234 sentence makes two claims, so it gets two markers:
 | The excerpt includes the words that identify the fact, not just the number: `"Diseases: 200"`, not `"200"`. | `"200"` could match any 200 in the file. |
 | Numbers are quoted as the source writes them: `"Synonyms: 1,431"`, not `"1431"`. | A match must start and end on whole words, so `"Open issues: 1"` correctly fails against `Open issues: 12`, but this also means a reformatted number fails. |
 | Opinions, forecasts and recommendations are tagged `[assessment]` instead of a source. **Proposed.** | The tag makes it explicit that the PM chose to leave the statement unsourced, and the lint step can enforce that every bullet has one or the other. |
+| A fact with nothing to quote, such as "no reply yet", is tagged `[unsourced: <reason>]`. **Proposed.** | Status reports have many of these, and calling them assessments would be wrong. The reason appears in the review table, so the PM can decide whether it's good enough. |
 
 The syntax is meant to read like a citation in plain markdown. It doesn't
 collide with markdown links (`[text](url)`), because it must start with
@@ -410,6 +411,7 @@ Validation Summary:
 | Marker typo, an excerpt containing `"`, or a marker split across lines | Nothing: the regex skips it without a warning. See [the lint step](#5-the-regex-is-brittle-lint-for-it). |
 | Bullet with no marker at all | The lint step. In running prose, only the PM's review. |
 | Real excerpt, wrong claim | The PM's review |
+| Claim tagged `[unsourced: <reason>]` that isn't true | The PM's review. LRV has nothing to check. |
 | The source itself is wrong or out of date | Nobody. The snapshot's `retrieved` date makes it visible. |
 
 The "real excerpt, wrong claim" row is the one to understand. This passes:
@@ -446,8 +448,8 @@ found.
 
 **Proposed:** `report_claims.py`, a small script that lints markers, strips
 them and builds a review table, using the same regex as the LRV command. Its
-`lint` mode also fails on a bullet with neither a marker nor `[assessment]`,
-and on a report with no well-formed markers at all. The script, and
+`lint` mode also fails on a bullet with no marker, `[assessment]` or
+`[unsourced: ...]`, and on a report with no well-formed markers at all. The script, and
 `check-report.sh`, which runs the lint and the LRV check together, are listed
 in full in
 [Checking a Markdown Report Against Local Sources](../how-to/check-markdown-reports.md#5-catch-markers-the-check-skips).
@@ -511,7 +513,8 @@ act as a final gate in the same way.
 
 ### Review table
 
-`review` mode gives the PM one row per claim to check by eye:
+`review` mode gives the PM one row per claim to check by eye. A claim tagged
+`[unsourced: ...]` gets a row too, with its reason in place of an excerpt:
 
 | Line | Claim | Excerpt | Source |
 | --- | --- | --- | --- |
@@ -581,6 +584,8 @@ description: Draft, check and publish project status reports whose factual state
   excerpt from the file; never paraphrase inside the quotes.
 - One marker per fact. A "because" sentence usually needs two.
 - Tag opinions, forecasts and recommendations with [assessment].
+- Tag a fact that no document records, such as "no reply yet", with
+  [unsourced: <reason>]. Never use it for a claim that failed the check.
 - Keep each paragraph or bullet on one line.
 
 ## Check
@@ -592,7 +597,7 @@ it passes.
 ## Hand over
 Show the PM the output of `python3 scripts/report_claims.py review <report>`
 and say how many claims were checked and how many statements are tagged
-[assessment].
+[assessment] or [unsourced: ...].
 
 ## Publish
 Only after the PM has reviewed the table, run

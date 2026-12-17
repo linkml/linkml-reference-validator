@@ -245,3 +245,26 @@ def test_repair_reports_a_wordless_part_as_insufficient():
     """Repair asks for a real quote rather than guessing one."""
     result = SupportingTextRepairer(ReferenceValidationConfig()).repair_single("-", "PMID:1")
     assert result.actions[0].action_type == RepairActionType.INSUFFICIENT_EXCERPT
+
+
+# --- Parenthesized ellipsis ---
+
+
+@pytest.mark.parametrize(
+    "quote,expected",
+    [
+        ("Drug X reduced mortality (...)", True),
+        ("(...) reduced mortality", True),
+        ("Drug X (...) treatment group", True),
+        ("Drug X ( .... ) treatment group", True),
+        # It marks omitted text, so the order still counts.
+        ("treatment group (...) Drug X", False),
+        # Nothing but an omission is still not a quote.
+        ("(...)", False),
+        # Other parentheses around text are left alone.
+        ("Drug X (reduced ... treatment) group", True),
+    ],
+)
+def test_parenthesized_ellipsis_marks_omitted_text(quote, expected):
+    """``(...)`` works like ``...``, leaving no stray parenthesis to check."""
+    assert find(quote, DRUG_X).found is expected

@@ -20,6 +20,7 @@ reports and validation share the same splitting implementation.
 - Replace editorial bracketed text with a space.
 - Split on runs of **two or more ASCII periods**, including `..`, `...`, and
   `....`. A single period and the Unicode ellipsis `…` remain literal.
+  Parentheses holding only the periods, as in `(...)`, are part of the separator.
 - Collapse whitespace within each part, trim it, and discard empty parts.
 - Return parts in input order; empty text or only editorial notes/separators
   produces `[]`.

@@ -306,9 +306,10 @@ Editorial conventions work the same in data files:
 
 Brackets: `\[.*?\]` (single-line, non-nested matching; literal patterns can preserve matches)
 
-Ellipsis: `\s*\.{2,}\s*` (splits on two or more ASCII periods)
+Ellipsis: `\s*(?:\(\s*\.{2,}\s*\)|\.{2,})\s*` (splits on two or more ASCII periods, parenthesized or not)
 
-Both `..` (two dots) and `....` (four dots) are treated as separators. The Unicode
+Both `..` (two dots) and `....` (four dots) are treated as separators, and so is
+`(...)`. The Unicode
 ellipsis `…` is not a separator.
 
 Python callers can use the public [supporting text splitting helper](../reference/splitting.md)

@@ -26,6 +26,7 @@ from urllib.parse import quote
 from linkml_reference_validator.etl.sources.base import (
     ReferenceSource,
     ReferenceSourceRegistry,
+    has_prefix,
 )
 from linkml_reference_validator.etl.sources.url import URLSource
 from linkml_reference_validator.models import (
@@ -63,9 +64,7 @@ class PageSource:
 
     def can_handle(self, reference_id: str) -> bool:
         """Match the configured prefix, or a bare id matching an ``id_patterns`` entry."""
-        if re.match(
-            rf"^{re.escape(self._config.prefix)}[:\s]", reference_id, re.IGNORECASE
-        ):
+        if has_prefix(reference_id, self._config.prefix):
             return True
         return any(compiled.match(reference_id) for compiled in self._compiled_patterns)
 

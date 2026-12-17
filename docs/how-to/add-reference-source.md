@@ -60,6 +60,21 @@ So a project file overrides your personal defaults, and a file you pass
 explicitly overrides both. Prefixes defined in only one place are always
 available.
 
+### Choosing a Prefix
+
+The key of each `sources:` entry is the prefix its references are written
+with. It must start with a letter or underscore, and may contain letters,
+digits, `_`, `.` and `-`, but not end in `.` or `-`: `MGNIFY`, `FDA_510K` and
+`ISO.3166` all work. Case is ignored when references are matched.
+
+Write the reference with a colon, as in `FDA_510K:K223182`. A space also works
+(`PMID 12345678`), but only after a prefix made of letters and underscores, so
+that text such as `Table2 shows` is not read as a reference.
+
+A source with any other prefix, such as `510K` or `my source`, is skipped with
+a warning. That includes one only ever used through `id_patterns`: rename it
+to a valid prefix.
+
 ### Source Configuration Fields
 
 | Field | Required | Description |

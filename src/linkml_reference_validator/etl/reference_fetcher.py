@@ -32,6 +32,8 @@ from linkml_reference_validator.cache import (
 )
 
 from linkml_reference_validator.models import (
+    REFERENCE_PREFIX_PATTERN,
+    SPACE_SEPARATED_PREFIX_PATTERN,
     FullTextLocation,
     ReferenceContent,
     ReferenceValidationConfig,
@@ -1457,6 +1459,16 @@ class ReferenceFetcher:
             ('PMID', '12345678')
             >>> fetcher._parse_reference_id("12345678")
             ('PMID', '12345678')
+
+            A prefix with a digit, dot or hyphen needs a colon, so free text
+            is not read as a reference:
+
+            >>> fetcher._parse_reference_id("FDA_510K:K223182")
+            ('FDA_510K', 'K223182')
+            >>> fetcher._parse_reference_id("ISO.20795:1_2013_2")
+            ('ISO.20795', '1_2013_2')
+            >>> fetcher._parse_reference_id("Table2 shows x")
+            ('UNKNOWN', 'Table2 shows x')
             >>> fetcher._parse_reference_id("file:./test.md")
             ('file', './test.md')
             >>> fetcher._parse_reference_id("url:https://example.com/page")
@@ -1480,7 +1492,9 @@ class ReferenceFetcher:
             stripped = f"clinicaltrials:{stripped}"
 
         # Standard prefix:identifier format
-        match = re.match(r"^([A-Za-z_]+)[:\s]+(.+)$", stripped)
+        match = re.match(
+            rf"^({SPACE_SEPARATED_PREFIX_PATTERN})[:\s]+(.+)$", stripped
+        ) or re.match(rf"^({REFERENCE_PREFIX_PATTERN}):(.+)$", stripped)
         if match:
             prefix = match.group(1)
             # Match the canonical prefix used by the source and prefix aliases.

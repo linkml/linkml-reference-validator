@@ -437,6 +437,13 @@ This takes far less time than rereading the sources. An **Unsourced** row has
 no excerpt to compare: LRV hasn't checked it, so decide whether the reason is
 good enough to send the claim without a source.
 
+**Optional: have a second agent go first.** In a fresh session, give an agent
+only this table and ask it to flag each row whose claim says more than its
+excerpt does, and to list those rows first. It shouldn't be the session that
+wrote the report. This helps you decide where to look hardest, but it's one
+model's opinion of another's work: it can miss a wrong claim, so you still read
+every row.
+
 ## 8. Make the copy to send
 
 Once you've reviewed the claims, the agent, or you, strips the markers.

@@ -422,8 +422,10 @@ The "real excerpt, wrong claim" row is the one to understand. This passes:
 
 LRV checked the excerpt, not the sentence before it. That gap is why step 4 is
 a human reading each claim beside its excerpt. An LLM check of whether the
-excerpt supports the claim could flag cases like this, but it would be a second
-probabilistic check, not a guarantee.
+excerpt supports the claim can flag cases like this, and the how-to offers it as
+an [optional first pass](../how-to/check-markdown-reports.md#7-review-each-claim-beside-its-excerpt)
+before the PM's review. But it's a second probabilistic check, not a guarantee,
+so the PM still reads every row.
 
 LRV catches the failure that worries PMs most: a confident, specific statement
 with nothing behind it. What's left is a claim that misreads a real excerpt,

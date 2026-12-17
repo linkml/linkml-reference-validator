@@ -584,14 +584,19 @@ Use ellipsis for gaps in quoted text:
 
 ```yaml
 supporting_text: "protein functions ... in cell cycle regulation"
-# Matches both parts independently:
+# Matches both parts, in this order:
 # - "protein functions"
 # - "in cell cycle regulation"
 ```
 
 **Requirements:**
-- Both parts must appear in the reference (order independent)
+- All parts must appear in the reference, in the order written and without overlapping
 - Each part must be a substring match after normalization
+- Each part must contain words: a part that is only punctuation, such as `(+)`, is an error
+
+Set `ordered_excerpt_parts: false` to accept parts in any order, or
+`max_excerpt_gap` to limit how much `...` may leave out. See
+[Editorial Conventions](docs/concepts/editorial-conventions.md#order-matters).
 
 ### Text Normalization
 
@@ -847,6 +852,13 @@ reference_content: "The protein functions in cells."
 supporting_text: "protein functions ... inhibits apoptosis"
 reference_content: "The protein functions in cells."
 # ✗ FAIL - second part not found
+```
+
+❌ **Parts out of order**
+```yaml
+supporting_text: "in cells ... protein functions"
+reference_content: "The protein functions in cells."
+# ✗ FAIL - both parts found, but not in the order written
 ```
 
 ❌ **Reference not accessible**

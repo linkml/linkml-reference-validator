@@ -266,7 +266,11 @@ def text_command(
             # 0% would read as "checked against the reference and matched
             # nothing", which is the misreading the separate action type
             # exists to prevent. format_report omits it for the same reason.
-            if action.action_type == RepairActionType.INSUFFICIENT_EXCERPT:
+            # An unverifiable quote was not scored either.
+            if action.action_type in (
+                RepairActionType.INSUFFICIENT_EXCERPT,
+                RepairActionType.UNVERIFIABLE,
+            ):
                 typer.echo(f"    Confidence: {action.confidence.value}")
             else:
                 typer.echo(

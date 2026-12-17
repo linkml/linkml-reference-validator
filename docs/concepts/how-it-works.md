@@ -97,6 +97,11 @@ a blank excerpt is a defect in the data regardless of what it cites. An
 excerpt slot that is *absent* is a different matter — whether it is required
 is up to your schema.
 
+The same goes for an excerpt, or a part between `...`, that is only punctuation,
+such as `-` or `(+)`. Punctuation is removed before matching, so nothing would be
+left to compare. Symbols that normalize to words (`±`, `<`, `≥`) are compared as
+usual.
+
 **Minimum excerpt length (optional):**
 
 A blank excerpt is the extreme case. A two-character one is barely better: a
@@ -127,13 +132,18 @@ Like the blank check, this runs before the reference is fetched.
 
 ### 3. Ellipsis Handling
 
-When supporting text contains `...`, each part is matched separately:
+When supporting text contains `...`, each part is matched separately, and the
+parts must occur in the order written:
 
 ```
 Supporting: "MUC1 oncoprotein ... nuclear targeting"
 Parts: ["MUC1 oncoprotein", "nuclear targeting"]
-# Both parts must exist in the reference
+# Both parts must exist in the reference, in this order
 ```
+
+`ordered_excerpt_parts: false` accepts any order, and `max_excerpt_gap` limits
+how far apart neighbouring parts may be. See
+[Editorial Conventions](editorial-conventions.md#order-matters).
 
 ### 4. Title Validation
 
@@ -339,7 +349,7 @@ Original: "MUC1 oncoprotein blocks nuclear targeting of c-Abl"
 Your quote: "MUC1 oncoprotein ... c-Abl"
 ```
 
-Both parts must exist in the reference.
+Both parts must exist in the reference, in that order.
 
 ## Design Principles
 

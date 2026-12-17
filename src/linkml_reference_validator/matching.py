@@ -22,7 +22,8 @@ def split_supporting_text(
     r"""Split supporting text into independently matched quote parts.
 
     Replace editorial square brackets with spaces, then split on runs of two
-    or more ASCII periods. Collapse whitespace and discard empty parts. A
+    or more ASCII periods, with any parentheses directly around them, so ``(...)``
+    separates like ``...``. Collapse whitespace and discard empty parts. A
     single period and the Unicode ellipsis character are not separators.
 
     Args:
@@ -49,6 +50,8 @@ def split_supporting_text(
     Examples:
         >>> split_supporting_text("protein functions ... in cells")
         ['protein functions', 'in cells']
+        >>> split_supporting_text("protein (...) in cells (...)")
+        ['protein', 'in cells']
         >>> split_supporting_text("protein [important] functions")
         ['protein functions']
         >>> split_supporting_text("[editorial note] ...")
@@ -82,5 +85,5 @@ def split_supporting_text(
 
         text_without_brackets = re.sub(r"\[(.*?)\]", replace_bracket, text)
 
-    parts = re.split(r"\s*\.{2,}\s*", text_without_brackets)
+    parts = re.split(r"\s*(?:\(\s*\.{2,}\s*\)|\.{2,})\s*", text_without_brackets)
     return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]

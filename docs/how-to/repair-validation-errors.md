@@ -397,6 +397,25 @@ almost any paper by chance, so it is weak evidence even when the match succeeds.
 Like empty excerpts, these report under **INSUFFICIENT EXCERPTS** rather than
 being repaired: there is no way to guess which longer passage the curator meant.
 
+### "Supporting text has a part that is only punctuation"
+
+The excerpt, or one of its parts between `...`, has no words, such as `-` or
+`(+)`. Punctuation is ignored when matching, so that part cannot be checked.
+Remove it, or quote the words around it. These also report under
+**INSUFFICIENT EXCERPTS**.
+
+### "Text parts all occur in the reference, but not one after another"
+
+Every part of a `...` quote is in the reference, but not in the order you wrote
+them, or two parts overlap. Put the parts in the reference's order, or cite them
+as separate excerpts. A similar message reports parts further apart than
+`max_excerpt_gap`.
+
+Repair does not reorder the parts for you, since that can change what the quote
+says. It reports these under **UNVERIFIABLE**, not as removals, because the words
+are not fabricated. See
+[Editorial Conventions](../concepts/editorial-conventions.md#order-matters).
+
 ### "Reference content not available"
 
 The reference exists but has no retrievable content:

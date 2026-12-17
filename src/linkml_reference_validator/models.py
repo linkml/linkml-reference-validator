@@ -65,7 +65,7 @@ class RepairActionType(str, Enum):
     ELLIPSIS_INSERTION = "ELLIPSIS_INSERTION"  # Insert ... between non-contiguous parts
     FUZZY_CORRECTION = "FUZZY_CORRECTION"  # Replace with closest matching text
     REMOVAL = "REMOVAL"  # Flag for removal (fabricated/not found)
-    UNVERIFIABLE = "UNVERIFIABLE"  # No abstract available
+    UNVERIFIABLE = "UNVERIFIABLE"  # No abstract, or parts present but misplaced
     # Quotes nothing, or too little to verify; no comparison was possible
     INSUFFICIENT_EXCERPT = "INSUFFICIENT_EXCERPT"
 
@@ -321,7 +321,7 @@ class RepairReport:
 
     @property
     def unverifiable_count(self) -> int:
-        """Number of items that cannot be verified (no abstract)."""
+        """Number of items that cannot be verified (no abstract, or misplaced parts)."""
         return self._count_results_with(RepairActionType.UNVERIFIABLE)
 
     @property
@@ -541,6 +541,10 @@ class ReferenceValidationConfig(BaseModel):
         0
         >>> ReferenceValidationConfig(max_excerpt_length=400).max_excerpt_length
         400
+        >>> ReferenceValidationConfig().ordered_excerpt_parts
+        True
+        >>> ReferenceValidationConfig().max_excerpt_gap
+        0
     """
 
     cache_dir: Path = Field(
@@ -685,6 +689,25 @@ class ReferenceValidationConfig(BaseModel):
             "in any single contiguous part between '...' separators. Encourages "
             "concise, ellipsis-interspersed quotations under fair use. "
             "Set to 0 to disable the check."
+        ),
+    )
+    ordered_excerpt_parts: bool = Field(
+        default=True,
+        description=(
+            "Require the parts of a quote joined with '...' to occur in the "
+            "reference in the order written, without overlapping. Set to false "
+            "to accept them in any order, which lets a quote join unrelated or "
+            "reversed statements. Labels of a figure are never ordered."
+        ),
+    )
+    max_excerpt_gap: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Maximum number of non-whitespace characters, after normalization, "
+            "that '...' may leave out between two neighbouring parts of a quote. "
+            "Requires ordered_excerpt_parts. Does not apply between labels of a "
+            "figure. Set to 0 to disable the check."
         ),
     )
     max_total_chars_per_reference: int = Field(
@@ -849,6 +872,23 @@ class ReferenceValidationConfig(BaseModel):
             "of querying zotero_base_url over HTTP."
         ),
     )
+
+    @model_validator(mode="after")
+    def _gap_needs_order(self) -> "ReferenceValidationConfig":
+        """Reject a gap limit that would never run because order is not checked.
+
+        Examples:
+            >>> ReferenceValidationConfig(max_excerpt_gap=200).max_excerpt_gap
+            200
+            >>> ReferenceValidationConfig(max_excerpt_gap=200, ordered_excerpt_parts=False)
+            Traceback (most recent call last):
+            ...
+            pydantic_core._pydantic_core.ValidationError: 1 validation error for ReferenceValidationConfig
+              Value error, max_excerpt_gap requires ordered_excerpt_parts ...
+        """
+        if self.max_excerpt_gap > 0 and not self.ordered_excerpt_parts:
+            raise ValueError("max_excerpt_gap requires ordered_excerpt_parts")
+        return self
 
     def get_cache_dir(self) -> Path:
         """Create and return the cache directory.

@@ -2153,7 +2153,7 @@ linkml-reference-validator validate text-file file.obo \
 <h3 id="editorial-conventions">Editorial Conventions</h3>
 <p>The validator supports editorial conventions:
 - <code>[...]</code> - Editorial insertions (ignored during matching)
-- <code>...</code> - Omitted text (matches any text)</p>
+- <code>...</code> - Omitted text (the parts around it must occur in the order written)</p>
 <p>Example:</p>
 <pre><code>Supporting text: &quot;protein [X] functions ... in cells&quot;
 Matches: &quot;protein ABC functions in regulation of cell growth in cells&quot;

@@ -1462,6 +1462,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#limiting-the-distance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limiting the Distance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-part-needs-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every Part Needs Words
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2090,6 +2112,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#limiting-the-distance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limiting the Distance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-part-needs-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every Part Needs Words
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2355,13 +2399,14 @@ not starting with a space) would keep <code>[important]</code> as well as <code>
 <p><strong>Your quote with ellipsis:</strong></p>
 <pre><code>&quot;MUC1 oncoprotein ... apoptotic response&quot;
 </code></pre>
-<p>Both parts must exist in the reference.</p>
+<p>Both parts must exist in the reference, in that order.</p>
 <h3 id="how-it-works">How It Works</h3>
 <p>The validator:
 1. Splits on <code>...</code> → <code>["MUC1 oncoprotein", "apoptotic response"]</code>
 2. Normalizes each part
 3. Checks that both appear in the reference content
-4. Returns valid only if <strong>both</strong> parts are found</p>
+4. Checks that they occur in the order written
+5. Returns valid only if <strong>both</strong> parts are found, in order</p>
 <h3 id="common-uses_1">Common Uses</h3>
 <h4 id="removing-middle-content">Removing Middle Content</h4>
 <pre><code>Reference: &quot;BRCA1 plays a critical role in DNA repair mechanisms through homologous recombination&quot;
@@ -2375,7 +2420,7 @@ Your quote: &quot;MUC1 cytoplasmic domain ... interacts with β-catenin&quot;
 <p>You can use multiple ellipses:</p>
 <pre><code>&quot;MUC1 ... blocks nuclear targeting ... apoptotic response&quot;
 </code></pre>
-<p>This creates three parts that must all be found.</p>
+<p>This creates three parts that must all be found, in this order.</p>
 <h3 id="order-matters">Order Matters</h3>
 <p>The parts must appear in the reference in the same order:</p>
 <pre><code>Reference: &quot;A then B then C&quot;
@@ -2383,6 +2428,36 @@ Your quote: &quot;MUC1 cytoplasmic domain ... interacts with β-catenin&quot;
 ✅ &quot;A ... C&quot;        # Valid: A before C
 ✅ &quot;A ... B ... C&quot;  # Valid: correct order
 ❌ &quot;C ... A&quot;        # Invalid: wrong order
+</code></pre>
+<p>Parts may not overlap either: each needs its own stretch of the reference. If a
+part occurs several times, any choice of occurrences that puts the parts in
+order will do.</p>
+<p>The labels of a <a href="../../how-to/use-local-files-and-urls/">figure</a> are an
+exception. Their order in the file says nothing about the figure, so <code>...</code> joins
+different labels in any order.</p>
+<p>To accept parts in any order everywhere, turn the check off:</p>
+<pre><code class="language-yaml"># .linkml-reference-validator.yaml
+validation:
+  ordered_excerpt_parts: false
+</code></pre>
+<p>This lets a quote join unrelated statements, or reverse what the source says.</p>
+<h3 id="limiting-the-distance">Limiting the Distance</h3>
+<p>By default <code>...</code> may leave out any amount of text. To keep the parts of a quote
+within one passage, set <code>max_excerpt_gap</code>:</p>
+<pre><code class="language-yaml">validation:
+  max_excerpt_gap: 500
+</code></pre>
+<p>It is the most non-whitespace characters, counted after
+<a href="../how-it-works/">normalization</a>, that may lie between two neighbouring parts.
+<code>0</code>, the default, means no limit. It needs <code>ordered_excerpt_parts</code>, so setting
+it with the order check off is a configuration error. Like the order check, it
+does not apply between the labels of a figure.</p>
+<h3 id="every-part-needs-words">Every Part Needs Words</h3>
+<p>Punctuation is ignored when matching, so a part that is only punctuation would
+be compared with nothing. It is an error, even if the other parts match:</p>
+<pre><code>❌ &quot;Drug X reduced mortality ... (+)&quot;   # &quot;(+)&quot; cannot be checked
+❌ &quot;Drug X reduced mortality ... .&quot;     # drop the trailing &quot;... .&quot;
+✅ &quot;Drug X reduced mortality ... ±&quot;     # &quot;±&quot; is compared, as a word
 </code></pre>
 <h2 id="combining-conventions">Combining Conventions</h2>
 <p>You can combine brackets and ellipsis:</p>
@@ -2449,12 +2524,13 @@ supporting_text: BRCA1 plays a ... in DNA repair                # ❌ Unnecessar
 <li>Lowercase</li>
 <li>Remove punctuation</li>
 <li>Collapse whitespace</li>
-<li>Match normalized parts against normalized reference</li>
+<li>Match normalized parts against normalized reference, in the order written</li>
 </ol>
 <h3 id="regular-expressions">Regular Expressions</h3>
 <p>Brackets: <code>\[.*?\]</code> (single-line, non-nested matching; literal patterns can preserve matches)</p>
-<p>Ellipsis: <code>\s*\.{2,}\s*</code> (splits on two or more ASCII periods)</p>
-<p>Both <code>..</code> (two dots) and <code>....</code> (four dots) are treated as separators. The Unicode
+<p>Ellipsis: <code>\s*(?:\(\s*\.{2,}\s*\)|\.{2,})\s*</code> (splits on two or more ASCII periods, parenthesized or not)</p>
+<p>Both <code>..</code> (two dots) and <code>....</code> (four dots) are treated as separators, and so is
+<code>(...)</code>. The Unicode
 ellipsis <code>…</code> is not a separator.</p>
 <p>Python callers can use the public <a href="../../reference/splitting/">supporting text splitting helper</a>
 without constructing a validator.</p>

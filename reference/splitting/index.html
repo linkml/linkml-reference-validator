@@ -1558,13 +1558,15 @@ reports and validation share the same splitting implementation.</p>
 <ul>
 <li>Replace editorial bracketed text with a space.</li>
 <li>Split on runs of <strong>two or more ASCII periods</strong>, including <code>..</code>, <code>...</code>, and
-  <code>....</code>. A single period and the Unicode ellipsis <code>…</code> remain literal.</li>
+  <code>....</code>. A single period and the Unicode ellipsis <code>…</code> remain literal.
+  Parentheses holding only the periods, as in <code>(...)</code>, are part of the separator.</li>
 <li>Collapse whitespace within each part, trim it, and discard empty parts.</li>
 <li>Return parts in input order; empty text or only editorial notes/separators
   produces <code>[]</code>.</li>
 </ul>
 <p>The helper performs splitting only; it does not normalize case or punctuation,
-check a reference, or enforce validation policies such as minimum excerpt length.
+check a reference, or enforce validation policies such as minimum excerpt length,
+the order of the parts, or that each part contains words.
 An empty list contains no quoted evidence and should not be treated as a verified
 snippet.</p>
 <p>Bracket parsing retains the existing non-nested, single-line regex behavior:

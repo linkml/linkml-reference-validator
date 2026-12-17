@@ -1365,6 +1365,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#supporting-text-has-a-part-that-is-only-punctuation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Supporting text has a part that is only punctuation"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-parts-all-occur-in-the-reference-but-not-one-after-another" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Text parts all occur in the reference, but not one after another"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#reference-content-not-available" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2268,6 +2290,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#supporting-text-has-a-part-that-is-only-punctuation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Supporting text has a part that is only punctuation"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-parts-all-occur-in-the-reference-but-not-one-after-another" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Text parts all occur in the reference, but not one after another"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#reference-content-not-available" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2716,6 +2760,20 @@ and set under <code>validation:</code>; see
 almost any paper by chance, so it is weak evidence even when the match succeeds.</p>
 <p>Like empty excerpts, these report under <strong>INSUFFICIENT EXCERPTS</strong> rather than
 being repaired: there is no way to guess which longer passage the curator meant.</p>
+<h3 id="supporting-text-has-a-part-that-is-only-punctuation">"Supporting text has a part that is only punctuation"</h3>
+<p>The excerpt, or one of its parts between <code>...</code>, has no words, such as <code>-</code> or
+<code>(+)</code>. Punctuation is ignored when matching, so that part cannot be checked.
+Remove it, or quote the words around it. These also report under
+<strong>INSUFFICIENT EXCERPTS</strong>.</p>
+<h3 id="text-parts-all-occur-in-the-reference-but-not-one-after-another">"Text parts all occur in the reference, but not one after another"</h3>
+<p>Every part of a <code>...</code> quote is in the reference, but not in the order you wrote
+them, or two parts overlap. Put the parts in the reference's order, or cite them
+as separate excerpts. A similar message reports parts further apart than
+<code>max_excerpt_gap</code>.</p>
+<p>Repair does not reorder the parts for you, since that can change what the quote
+says. It reports these under <strong>UNVERIFIABLE</strong>, not as removals, because the words
+are not fabricated. See
+<a href="../../concepts/editorial-conventions/#order-matters">Editorial Conventions</a>.</p>
 <h3 id="reference-content-not-available">"Reference content not available"</h3>
 <p>The reference exists but has no retrievable content:
 - Abstract-only paper with no PMC access

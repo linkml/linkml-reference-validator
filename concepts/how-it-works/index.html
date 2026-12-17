@@ -2373,6 +2373,10 @@ reference prefix is on the <a href="../../how-to/skip-unsupported-references/">s
 a blank excerpt is a defect in the data regardless of what it cites. An
 excerpt slot that is <em>absent</em> is a different matter — whether it is required
 is up to your schema.</p>
+<p>The same goes for an excerpt, or a part between <code>...</code>, that is only punctuation,
+such as <code>-</code> or <code>(+)</code>. Punctuation is removed before matching, so nothing would be
+left to compare. Symbols that normalize to words (<code>±</code>, <code>&lt;</code>, <code>≥</code>) are compared as
+usual.</p>
 <p><strong>Minimum excerpt length (optional):</strong></p>
 <p>A blank excerpt is the extreme case. A two-character one is barely better: a
 short string matches almost any paper by chance, so the match succeeds without
@@ -2396,11 +2400,15 @@ Length is measured in <strong>non-whitespace characters of quoted text</strong>:
 </ul>
 <p>Like the blank check, this runs before the reference is fetched.</p>
 <h3 id="3-ellipsis-handling">3. Ellipsis Handling</h3>
-<p>When supporting text contains <code>...</code>, each part is matched separately:</p>
+<p>When supporting text contains <code>...</code>, each part is matched separately, and the
+parts must occur in the order written:</p>
 <pre><code>Supporting: &quot;MUC1 oncoprotein ... nuclear targeting&quot;
 Parts: [&quot;MUC1 oncoprotein&quot;, &quot;nuclear targeting&quot;]
-# Both parts must exist in the reference
+# Both parts must exist in the reference, in this order
 </code></pre>
+<p><code>ordered_excerpt_parts: false</code> accepts any order, and <code>max_excerpt_gap</code> limits
+how far apart neighbouring parts may be. See
+<a href="../editorial-conventions/#order-matters">Editorial Conventions</a>.</p>
 <h3 id="4-title-validation">4. Title Validation</h3>
 <p>In addition to excerpt/quote validation, the validator can verify reference titles using <strong>exact matching</strong> (not substring). Titles are validated when:</p>
 <ul>
@@ -2562,7 +2570,7 @@ Your quote: &quot;MUC1 [mucin 1] oncoprotein blocks nuclear targeting&quot;
 <pre><code>Original: &quot;MUC1 oncoprotein blocks nuclear targeting of c-Abl&quot;
 Your quote: &quot;MUC1 oncoprotein ... c-Abl&quot;
 </code></pre>
-<p>Both parts must exist in the reference.</p>
+<p>Both parts must exist in the reference, in that order.</p>
 <h2 id="design-principles">Design Principles</h2>
 <h3 id="1-conservative-by-default">1. Conservative by Default</h3>
 <ul>

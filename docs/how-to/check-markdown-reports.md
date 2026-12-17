@@ -170,9 +170,9 @@ them yourself when you edit a report:
 - **Tag opinions and forecasts with `[assessment]`** instead of a source. The
   check in step 5 then knows the statement was left unsourced on purpose.
 - **Tag facts that have nothing to quote with `[unsourced: <reason>]`**, such
-  as "no reply yet". Keep the tag on one line, with no `]` in the reason. It's
-  for facts no document records, not a way around a failed check: nothing
-  verifies the claim, so you see the reason in step 7.
+  as "no reply yet". Keep the tag on one line, with no `[` or `]` in the
+  reason. It's for facts no document records, not a way around a failed check:
+  nothing verifies the claim, so you see the reason in step 7.
 
 ## 3. Run the check
 
@@ -297,7 +297,7 @@ CLAIM = re.compile(r'\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]')
 LOOSE = re.compile(r'\[\s*sources?(?:\s*:|\b[^\]\n]*["“])', re.IGNORECASE)
 ASSESSMENT = "[assessment]"
 # A fact with nothing to quote, and why: "[unsourced: no reply yet]".
-UNSOURCED = re.compile(r"\[unsourced:[ \t]*([^\s\]][^\]\n]*)\]")
+UNSOURCED = re.compile(r"\[unsourced:[ \t]*([^\s\[\]][^\[\]\n]*)\]")
 LOOSE_UNSOURCED = re.compile(r"\[\s*unsourced\b", re.IGNORECASE)
 CLAIM_OR_UNSOURCED = re.compile(f"{CLAIM.pattern}|{UNSOURCED.pattern}")
 BULLET = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")

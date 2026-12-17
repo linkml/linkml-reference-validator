@@ -987,6 +987,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#choosing-a-prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing a Prefix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#source-configuration-fields" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1702,6 +1713,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#choosing-a-prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing a Prefix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#source-configuration-fields" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2024,6 +2046,17 @@ first):</p>
 <p>So a project file overrides your personal defaults, and a file you pass
 explicitly overrides both. Prefixes defined in only one place are always
 available.</p>
+<h3 id="choosing-a-prefix">Choosing a Prefix</h3>
+<p>The key of each <code>sources:</code> entry is the prefix its references are written
+with. It must start with a letter or underscore, and may contain letters,
+digits, <code>_</code>, <code>.</code> and <code>-</code>, but not end in <code>.</code> or <code>-</code>: <code>MGNIFY</code>, <code>FDA_510K</code> and
+<code>ISO.3166</code> all work. Case is ignored when references are matched.</p>
+<p>Write the reference with a colon, as in <code>FDA_510K:K223182</code>. A space also works
+(<code>PMID 12345678</code>), but only after a prefix made of letters and underscores, so
+that text such as <code>Table2 shows</code> is not read as a reference.</p>
+<p>A source with any other prefix, such as <code>510K</code> or <code>my source</code>, is skipped with
+a warning. That includes one only ever used through <code>id_patterns</code>: rename it
+to a valid prefix.</p>
 <h3 id="source-configuration-fields">Source Configuration Fields</h3>
 <table>
 <thead>

@@ -477,6 +477,20 @@ have the agent tidy or reword it: that can put back the kind of claim the check
 just removed. To change the wording, edit the checked report and repeat steps 6
 to 8.
 
+**Check for edits made after stripping.** Once the copy is pasted into a Google
+Doc or an email, people keep editing it, and nothing checks those edits. Just
+before it goes out, download the final text as markdown and compare it with a
+fresh copy from the checked report:
+
+```bash
+python3 scripts/report_claims.py strip reports/2026-11-monthly.md | diff - ~/Downloads/2026-11-monthly.md
+```
+
+No output means the text is the same. Google Docs may change the markdown
+formatting, such as the bullet characters, so some differences can be harmless.
+If a claim has changed, make the same change in the checked report, with its
+source, and repeat steps 6 to 8.
+
 ## Let the agent run the steps
 
 Nobody needs to remember these commands.

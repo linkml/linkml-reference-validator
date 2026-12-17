@@ -564,6 +564,10 @@ for stakeholders" will also rephrase it, and can put back exactly the kind of
 claim you just checked. If the prose needs changing, change the checked report
 and run the check again.
 
+People edit the copy too, once it's in a Google Doc or an email. Before it goes
+out, [compare the final text with a fresh copy](../how-to/check-markdown-reports.md#8-make-the-copy-to-send)
+to catch edits nobody checked.
+
 Other ways to publish, depending on the audience:
 
 - **Strip** (above), for external stakeholders.

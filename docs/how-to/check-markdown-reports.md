@@ -526,9 +526,9 @@ the document directly and have LRV fetch it.
 `gh api` script, as shown in
 [Fact-Checking Project Reports](../use-cases/project-reports.md#github-issues).
 Or define a `GHISSUE` [JSON API source](add-reference-source.md) to fetch an
-issue live, which reads only its title and body. A proposed
-`gh:owner/repo#234` prefix would read the body, comments, labels and state
-together.
+issue live, which reads the fields you list, such as its state, labels and
+body, but not its comments. A proposed `gh:owner/repo#234` prefix would read
+them all together.
 
 **A built-in claim syntax (proposed).** A command such as `validate markdown`
 could recognize the marker itself, so no one writes a regex. It could also

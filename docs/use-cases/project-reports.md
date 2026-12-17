@@ -284,16 +284,21 @@ sources:
     url_template: "https://api.github.com/repos/{id}"
     fields:
       title: "$.title"
-      content: "$.body"
+      content:
+        state: "$.state"
+        first label: "$.labels[0].name"
+        second label: "$.labels[1].name"
+        body: "$.body"
 ```
 
 Then cite, for example, `GHISSUE:acme/disease-db/issues/234`. This works
 today, with limits:
 
-- Only the title and body are read. A JSON API source fills `content` from one
-  JSONPath match, so labels, state and comments are left out. Several fields per
-  source is requested in
-  [linkml/linkml-reference-validator#179](https://github.com/linkml/linkml-reference-validator/issues/179).
+- Only the fields you list are read, each as a `name: value` line (see
+  [Quoting several fields](../how-to/add-reference-source.md#quoting-several-fields)).
+  Each label needs its own line, because a path gives only its first match.
+- Comments are left out. GitHub serves them from a separate address, and a
+  source reads only one.
 - A private repo needs `headers: {Authorization: "Bearer ${GITHUB_TOKEN}"}`.
 - Unlike `file:` content, the issue body is written to `cache_dir`. Don't commit
   that cache for a private repo.
@@ -639,10 +644,8 @@ These would make the convention less fragile. None of them exist yet.
   plugin of the kind LRV already has for DOIs and URLs. Tab names would need a
   form without spaces to fit in a marker.
 - **A `gh:owner/repo#234` reference prefix** that reads the body, comments,
-  labels and state as one text.
-- **Several fields per JSON API source**
-  ([linkml/linkml-reference-validator#179](https://github.com/linkml/linkml-reference-validator/issues/179)),
-  a lighter way to get the same result for GitHub and similar APIs.
+  labels and state as one text. A [`GHISSUE` source](#alternative-github-issues-fetched-live)
+  can already read all of these except the comments.
 - **Working in Google Docs directly:** markers in the doc, exported and checked,
   with failures posted back as comments on the doc.
 

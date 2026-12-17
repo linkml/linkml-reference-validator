@@ -82,6 +82,13 @@ material is treated as a verbatim quotation. `min_excerpt_length` can require
 more substantive excerpts, but length alone does not establish evidential
 strength. Explain the corpus impact of either policy change.
 
+Parts joined with `...` must occur in the order written, except across the
+labels of a figure. `ordered_excerpt_parts: false` turns this off, which lets a
+quote join unrelated or reversed statements, so prefer fixing the quote.
+`max_excerpt_gap` limits the non-whitespace characters left out between
+neighbouring parts (0, the default, means no limit). A part that is only
+punctuation, such as `(+)`, is always an error.
+
 ## Use repair as a reviewed suggestion
 
 When a repair is appropriate, preview with `repair text "QUOTE" REFERENCE_ID`

@@ -114,7 +114,7 @@ Use ellipsis (three dots) to indicate **omitted text** between parts of a quote.
 "MUC1 oncoprotein ... apoptotic response"
 ```
 
-Both parts must exist in the reference.
+Both parts must exist in the reference, in that order.
 
 ### How It Works
 
@@ -122,7 +122,8 @@ The validator:
 1. Splits on `...` → `["MUC1 oncoprotein", "apoptotic response"]`
 2. Normalizes each part
 3. Checks that both appear in the reference content
-4. Returns valid only if **both** parts are found
+4. Checks that they occur in the order written
+5. Returns valid only if **both** parts are found, in order
 
 ### Common Uses
 
@@ -148,7 +149,7 @@ You can use multiple ellipses:
 "MUC1 ... blocks nuclear targeting ... apoptotic response"
 ```
 
-This creates three parts that must all be found.
+This creates three parts that must all be found, in this order.
 
 ### Order Matters
 
@@ -160,6 +161,51 @@ Reference: "A then B then C"
 ✅ "A ... C"        # Valid: A before C
 ✅ "A ... B ... C"  # Valid: correct order
 ❌ "C ... A"        # Invalid: wrong order
+```
+
+Parts may not overlap either: each needs its own stretch of the reference. If a
+part occurs several times, any choice of occurrences that puts the parts in
+order will do.
+
+The labels of a [figure](../how-to/use-local-files-and-urls.md) are an
+exception. Their order in the file says nothing about the figure, so `...` joins
+different labels in any order.
+
+To accept parts in any order everywhere, turn the check off:
+
+```yaml
+# .linkml-reference-validator.yaml
+validation:
+  ordered_excerpt_parts: false
+```
+
+This lets a quote join unrelated statements, or reverse what the source says.
+
+### Limiting the Distance
+
+By default `...` may leave out any amount of text. To keep the parts of a quote
+within one passage, set `max_excerpt_gap`:
+
+```yaml
+validation:
+  max_excerpt_gap: 500
+```
+
+It is the most non-whitespace characters, counted after
+[normalization](how-it-works.md), that may lie between two neighbouring parts.
+`0`, the default, means no limit. It needs `ordered_excerpt_parts`, so setting
+it with the order check off is a configuration error. Like the order check, it
+does not apply between the labels of a figure.
+
+### Every Part Needs Words
+
+Punctuation is ignored when matching, so a part that is only punctuation would
+be compared with nothing. It is an error, even if the other parts match:
+
+```
+❌ "Drug X reduced mortality ... (+)"   # "(+)" cannot be checked
+❌ "Drug X reduced mortality ... ."     # drop the trailing "... ."
+✅ "Drug X reduced mortality ... ±"     # "±" is compared, as a word
 ```
 
 ## Combining Conventions
@@ -254,7 +300,7 @@ Editorial conventions work the same in data files:
    - Lowercase
    - Remove punctuation
    - Collapse whitespace
-4. Match normalized parts against normalized reference
+4. Match normalized parts against normalized reference, in the order written
 
 ### Regular Expressions
 

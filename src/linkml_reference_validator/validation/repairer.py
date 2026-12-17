@@ -213,7 +213,8 @@ class SupportingTextRepairer:
 
         The text is split on ``...`` and editorial brackets as the validator
         splits it. By default parts are compared with the validator's
-        normalization, which ignores punctuation; with ``literal`` only case
+        normalization, which ignores punctuation, and must be placed as it
+        requires (order and distance); with ``literal`` only case
         and whitespace are ignored. ``searchable`` must already be normalized
         the same way, so a long reference is normalized once, not per check.
 
@@ -249,12 +250,40 @@ class SupportingTextRepairer:
                 any(normalize_whitespace(part) in candidate for candidate in searchable)
                 for part in parts
             )
+        return (
+            self._each_part_occurs(parts, searchable)
+            and self._misplaced_parts_problem(parts, searchable) is None
+        )
+
+    @staticmethod
+    def _each_part_occurs(parts: list[str], searchable: list[str]) -> bool:
+        """Whether there are parts and each occurs in some normalized text, in any order.
+
+        Examples:
+            >>> SupportingTextRepairer._each_part_occurs(["C", "A"], ["a b c"])
+            True
+            >>> SupportingTextRepairer._each_part_occurs([], ["a b c"])
+            False
+        """
         normalize = SupportingTextValidator.normalize_text
         contains_words = SupportingTextValidator.contains_words
         return bool(parts) and all(
             any(contains_words(normalize(part), candidate) for candidate in searchable)
             for part in parts
         )
+
+    def _misplaced_parts_problem(
+        self, parts: list[str], searchable: list[str]
+    ) -> Optional[str]:
+        """The validator's complaint about where ``parts`` occur, if it has one.
+
+        Examples:
+            >>> repairer = SupportingTextRepairer(ReferenceValidationConfig())
+            >>> "order" in repairer._misplaced_parts_problem(["C", "A"], ["a b c"])
+            True
+        """
+        normalized_parts = [SupportingTextValidator.normalize_text(part) for part in parts]
+        return self.validator.misplaced_parts_problem(normalized_parts, searchable)
 
     def try_ellipsis_insertion(
         self, snippet: str, reference_content: str
@@ -522,6 +551,28 @@ class SupportingTextRepairer:
                     repaired_text=normalized,
                     actions=actions,
                     message="Fixed via character normalization",
+                )
+
+        # Every part is in the reference, only misplaced. A fuzzy match would
+        # swap in some other passage and a removal would call it fabricated.
+        parts = self.validator._split_query(normalized)
+        if self._each_part_occurs(parts, searchable):
+            problem = self._misplaced_parts_problem(parts, searchable)
+            if problem:
+                actions.append(RepairAction(
+                    action_type=RepairActionType.UNVERIFIABLE,
+                    original_text=supporting_text,
+                    reference_id=reference_id,
+                    confidence=RepairConfidence.VERY_LOW,
+                    description=problem,
+                ))
+                return RepairResult(
+                    reference_id=reference_id,
+                    original_text=supporting_text,
+                    was_valid=False,
+                    is_repaired=False,
+                    actions=actions,
+                    message=problem,
                 )
 
         # Strategy 2: Try ellipsis insertion
@@ -826,7 +877,7 @@ class SupportingTextRepairer:
 
         # Unverifiable
         if unverifiable:
-            lines.append("UNVERIFIABLE (no abstract available):")
+            lines.append("UNVERIFIABLE (review by hand):")
             for result, action in unverifiable:
                 path_str = f" at {result.path}" if result.path else ""
                 lines.append(f"  {result.reference_id}{path_str}:")

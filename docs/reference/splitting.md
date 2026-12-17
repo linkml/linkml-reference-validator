@@ -25,7 +25,8 @@ reports and validation share the same splitting implementation.
   produces `[]`.
 
 The helper performs splitting only; it does not normalize case or punctuation,
-check a reference, or enforce validation policies such as minimum excerpt length.
+check a reference, or enforce validation policies such as minimum excerpt length,
+the order of the parts, or that each part contains words.
 An empty list contains no quoted evidence and should not be treated as a verified
 snippet.
 

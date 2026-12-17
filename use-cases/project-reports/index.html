@@ -1,0 +1,1777 @@
+
+<!DOCTYPE html>
+
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<link href="https://linkml.github.io/linkml-reference-validator/use-cases/project-reports/" rel="canonical"/>
+<link href="../../how-to/repair-validation-errors/" rel="prev"/>
+<link href="../../concepts/how-it-works/" rel="next"/>
+<link href="../../assets/images/favicon.png" rel="icon"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.7.0" name="generator"/>
+<title>Fact-Checking Project Reports - linkml-reference-validator</title>
+<link href="../../assets/stylesheets/main.618322db.min.css" rel="stylesheet"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback" rel="stylesheet"/>
+<style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+<script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+</head>
+<body dir="ltr">
+<input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
+<input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
+<label class="md-overlay" for="__drawer"></label>
+<div data-md-component="skip">
+<a class="md-skip" href="#fact-checking-project-reports">
+          Skip to content
+        </a>
+</div>
+<div data-md-component="announce">
+</div>
+<header class="md-header md-header--shadow" data-md-component="header">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="linkml-reference-validator" class="md-header__button md-logo" data-md-component="logo" href="../.." title="linkml-reference-validator">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
+            linkml-reference-validator
+          </span>
+</div>
+<div class="md-header__topic" data-md-component="header-topic">
+<span class="md-ellipsis">
+            
+              Fact-Checking Project Reports
+            
+          </span>
+</div>
+</div>
+</div>
+<script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
+            Initializing search
+          </div>
+<ol class="md-search-result__list" role="presentation"></ol>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="md-header__source">
+<a class="md-source" data-md-component="source" href="https://github.com/linkml/linkml-reference-validator" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+</nav>
+</header>
+<div class="md-container" data-md-component="container">
+<main class="md-main" data-md-component="main">
+<div class="md-main__inner md-grid">
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="linkml-reference-validator" class="md-nav__button md-logo" data-md-component="logo" href="../.." title="linkml-reference-validator">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+</a>
+    linkml-reference-validator
+  </label>
+<div class="md-nav__source">
+<a class="md-source" data-md-component="source" href="https://github.com/linkml/linkml-reference-validator" title="Go to repository">
+<div class="md-source__icon md-icon">
+<svg viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+</div>
+<div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+</div>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../..">
+<span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../setup-guide/">
+<span class="md-ellipsis">
+    
+  
+    Setup Guide
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../quickstart/">
+<span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_4" type="checkbox"/>
+<label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_4_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_4">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../tutorials/complete-workflow/">
+<span class="md-ellipsis">
+    
+  
+    Complete Workflow
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../notebooks/01_getting_started/">
+<span class="md-ellipsis">
+    
+  
+    Getting Started with linkml-reference-validator
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../notebooks/02_advanced_usage/">
+<span class="md-ellipsis">
+    
+  
+    Advanced Usage: Validating Data with LinkML Schemas
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../notebooks/04_obo_validation/">
+<span class="md-ellipsis">
+    
+  
+    Validating OBO Format Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../notebooks/05_geo_validation/">
+<span class="md-ellipsis">
+    
+  
+    Validating GEO Dataset References
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../notebooks/03_python_api/">
+<span class="md-ellipsis">
+    
+  
+    Python API for Programmatic Usage
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_5" type="checkbox"/>
+<label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    How-To Guides
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_5_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_5">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    How-To Guides
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-obo-files/">
+<span class="md-ellipsis">
+    
+  
+    Validating OBO Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-entrez/">
+<span class="md-ellipsis">
+    
+  
+    Validating Entrez Accessions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-clinical-trials/">
+<span class="md-ellipsis">
+    
+  
+    Validating Clinical Trials
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-dois/">
+<span class="md-ellipsis">
+    
+  
+    Validating DOIs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-urls/">
+<span class="md-ellipsis">
+    
+  
+    Validating URLs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-wikipedia/">
+<span class="md-ellipsis">
+    
+  
+    Validating Wikipedia Articles
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/validate-titles/">
+<span class="md-ellipsis">
+    
+  
+    Validating Reference Titles
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/use-local-files-and-urls/">
+<span class="md-ellipsis">
+    
+  
+    Using Local Files and URLs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/check-markdown-reports/">
+<span class="md-ellipsis">
+    
+  
+    Checking Markdown Reports
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/fetch-full-text-and-pdfs/">
+<span class="md-ellipsis">
+    
+  
+    Fetching Full Text and PDFs
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/use-signed-excerpts/">
+<span class="md-ellipsis">
+    
+  
+    Using Signed Excerpts
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/export-cache-to-zotero/">
+<span class="md-ellipsis">
+    
+  
+    Exporting a Cache to Zotero
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/add-reference-source/">
+<span class="md-ellipsis">
+    
+  
+    Adding a New Reference Source
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/skip-unsupported-references/">
+<span class="md-ellipsis">
+    
+  
+    Skipping Unsupported References
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../how-to/repair-validation-errors/">
+<span class="md-ellipsis">
+    
+  
+    Repairing Validation Errors
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--active md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_6" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Use Cases
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="true" aria-labelledby="__nav_6_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_6">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Use Cases
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--active">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link md-nav__link--active" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    Fact-Checking Project Reports
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link md-nav__link--active" href="./">
+<span class="md-ellipsis">
+    
+  
+    Fact-Checking Project Reports
+  
+
+    
+  </span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-problem">
+<span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-workflow">
+<span class="md-ellipsis">
+      
+        The workflow
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#1-the-claim-convention">
+<span class="md-ellipsis">
+      
+        1. The claim convention
+      
+    </span>
+</a>
+<nav aria-label="1. The claim convention" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#rules">
+<span class="md-ellipsis">
+      
+        Rules
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#why-a-regex-and-what-else-is-possible">
+<span class="md-ellipsis">
+      
+        Why a regex, and what else is possible
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#2-snapshot-sources-into-the-project-repo">
+<span class="md-ellipsis">
+      
+        2. Snapshot sources into the project repo
+      
+    </span>
+</a>
+<nav aria-label="2. Snapshot sources into the project repo" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#google-docs">
+<span class="md-ellipsis">
+      
+        Google Docs
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#github-issues">
+<span class="md-ellipsis">
+      
+        GitHub issues
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#counts-and-other-github-metadata">
+<span class="md-ellipsis">
+      
+        Counts and other GitHub metadata
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#web-pages">
+<span class="md-ellipsis">
+      
+        Web pages
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#alternative-github-issues-fetched-live">
+<span class="md-ellipsis">
+      
+        Alternative: GitHub issues fetched live
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#3-check-the-report">
+<span class="md-ellipsis">
+      
+        3. Check the report
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#4-what-a-pass-means">
+<span class="md-ellipsis">
+      
+        4. What a pass means
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#5-the-regex-is-brittle-lint-for-it">
+<span class="md-ellipsis">
+      
+        5. The regex is brittle: lint for it
+      
+    </span>
+</a>
+<nav aria-label="5. The regex is brittle: lint for it" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#run-it-automatically-with-a-claude-code-hook">
+<span class="md-ellipsis">
+      
+        Run it automatically with a Claude Code hook
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#6-review-and-publish">
+<span class="md-ellipsis">
+      
+        6. Review and publish
+      
+    </span>
+</a>
+<nav aria-label="6. Review and publish" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#review-table">
+<span class="md-ellipsis">
+      
+        Review table
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#stakeholder-copy">
+<span class="md-ellipsis">
+      
+        Stakeholder copy
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#a-skill-for-the-agent-proposed">
+<span class="md-ellipsis">
+      
+        A skill for the agent (Proposed)
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#what-lrv-could-add">
+<span class="md-ellipsis">
+      
+        What LRV could add
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#see-also">
+<span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_7" type="checkbox"/>
+<label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_7_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_7">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../concepts/how-it-works/">
+<span class="md-ellipsis">
+    
+  
+    How It Works
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../concepts/content-types/">
+<span class="md-ellipsis">
+    
+  
+    Content Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../concepts/editorial-conventions/">
+<span class="md-ellipsis">
+    
+  
+    Editorial Conventions
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_8" type="checkbox"/>
+<label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_8_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_8">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../reference/cli/">
+<span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../reference/cache-format/">
+<span class="md-ellipsis">
+    
+  
+    Cache Format and Validation
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../reference/splitting/">
+<span class="md-ellipsis">
+    
+  
+    Supporting Text Splitting
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../troubleshooting/">
+<span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../../todo/">
+<span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-problem">
+<span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#the-workflow">
+<span class="md-ellipsis">
+      
+        The workflow
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#1-the-claim-convention">
+<span class="md-ellipsis">
+      
+        1. The claim convention
+      
+    </span>
+</a>
+<nav aria-label="1. The claim convention" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#rules">
+<span class="md-ellipsis">
+      
+        Rules
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#why-a-regex-and-what-else-is-possible">
+<span class="md-ellipsis">
+      
+        Why a regex, and what else is possible
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#2-snapshot-sources-into-the-project-repo">
+<span class="md-ellipsis">
+      
+        2. Snapshot sources into the project repo
+      
+    </span>
+</a>
+<nav aria-label="2. Snapshot sources into the project repo" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#google-docs">
+<span class="md-ellipsis">
+      
+        Google Docs
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#github-issues">
+<span class="md-ellipsis">
+      
+        GitHub issues
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#counts-and-other-github-metadata">
+<span class="md-ellipsis">
+      
+        Counts and other GitHub metadata
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#web-pages">
+<span class="md-ellipsis">
+      
+        Web pages
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#alternative-github-issues-fetched-live">
+<span class="md-ellipsis">
+      
+        Alternative: GitHub issues fetched live
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#3-check-the-report">
+<span class="md-ellipsis">
+      
+        3. Check the report
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#4-what-a-pass-means">
+<span class="md-ellipsis">
+      
+        4. What a pass means
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#5-the-regex-is-brittle-lint-for-it">
+<span class="md-ellipsis">
+      
+        5. The regex is brittle: lint for it
+      
+    </span>
+</a>
+<nav aria-label="5. The regex is brittle: lint for it" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#run-it-automatically-with-a-claude-code-hook">
+<span class="md-ellipsis">
+      
+        Run it automatically with a Claude Code hook
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#6-review-and-publish">
+<span class="md-ellipsis">
+      
+        6. Review and publish
+      
+    </span>
+</a>
+<nav aria-label="6. Review and publish" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#review-table">
+<span class="md-ellipsis">
+      
+        Review table
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#stakeholder-copy">
+<span class="md-ellipsis">
+      
+        Stakeholder copy
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#a-skill-for-the-agent-proposed">
+<span class="md-ellipsis">
+      
+        A skill for the agent (Proposed)
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#what-lrv-could-add">
+<span class="md-ellipsis">
+      
+        What LRV could add
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#see-also">
+<span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div>
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset">
+<h1 id="fact-checking-project-reports">Fact-Checking Project Reports</h1>
+<p>Most of these docs assume your references are papers: PMIDs, DOIs, PMC full
+text. LRV doesn't need them to be. All it checks is whether an excerpt appears,
+word for word, in the source you cite. That check works just as well when the
+sources are meeting notes, GitHub issues, a Google Doc and a metrics dump.</p>
+<p>This page walks through one such case: a project manager who uses an agent to
+draft monthly status reports and wants a guardrail against hallucinated status
+claims. The example project, <code>acme/disease-db</code>, is made up, but every LRV
+output shown comes from running the current CLI on the files shown. Parts that
+LRV doesn't provide yet, such as the helper script and the skill, are marked
+<strong>Proposed</strong>.</p>
+<p>For step-by-step instructions that use only local markdown files, see
+<a href="../../how-to/check-markdown-reports/">Checking a Markdown Report Against Local Sources</a>.</p>
+<h2 id="the-problem">The problem</h2>
+<p>Each month the PM asks an agent to read the meeting notes, the shared Google
+Docs and the project's GitHub repos, and draft a report. The agent writes:</p>
+<blockquote>
+<p>Issue 234 is blocked because Ann is waiting for Bob to merge the schema change.</p>
+</blockquote>
+<p>This is plausible, and maybe true. But where does it come from? Did Ann say it
+in a meeting, or did the agent put a <code>blocked</code> label together with an unrelated
+comment? If it's wrong, it reaches stakeholders under the PM's name, about named
+colleagues.</p>
+<p>To catch that, each factual statement carries the source it came from and the
+exact words it rests on. Then a deterministic tool, not another model, confirms
+those words are really there before the report goes out.</p>
+<h2 id="the-workflow">The workflow</h2>
+<div class="mermaid">flowchart LR
+    A[Google Docs&lt;br/&gt;GitHub&lt;br/&gt;metrics&lt;br/&gt;web] --&gt;|export tools| B[sources/*.md&lt;br/&gt;snapshots]
+    B --&gt; C[Agent drafts&lt;br/&gt;report.md&lt;br/&gt;with source markers]
+    C --&gt; D{lint + LRV}
+    D --&gt;|fail| C
+    D --&gt;|pass| E[PM reviews&lt;br/&gt;claim vs excerpt]
+    E --&gt; F[Strip markers]
+    F --&gt; G[Stakeholder&lt;br/&gt;report]
+</div>
+<ol>
+<li><strong>Snapshot</strong> every source into the PM's project repo as markdown, using
+   export tools rather than the agent.</li>
+<li><strong>Draft</strong>: the agent writes the report in markdown and tags each fact with a
+   <code>[source: ...]</code> marker.</li>
+<li><strong>Check</strong>: a lint step confirms every marker is well formed, then LRV
+   confirms every excerpt is in its source.</li>
+<li><strong>Review</strong>: the PM reads each claim beside its excerpt, which takes far less
+   time than rereading the sources.</li>
+<li><strong>Publish</strong>: a script strips the markers to produce the copy for
+   stakeholders.</li>
+</ol>
+<p>Google Docs is where many PMs would rather work, but LRV can't read a Google
+Doc yet. So v1 works from <strong>local markdown files</strong>, and Google Docs come in as
+exports (see <a href="#google-docs">below</a>).</p>
+<h2 id="1-the-claim-convention">1. The claim convention</h2>
+<p>A claim is ordinary prose followed by a marker:</p>
+<pre><code class="language-text">&lt;claim&gt; [source: &lt;REFERENCE&gt; "&lt;EXCERPT&gt;"]
+</code></pre>
+<p>The issue 234 sentence makes two claims, so it gets two markers:</p>
+<pre><code class="language-markdown">- Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acme-disease-db/issue-234.md "labels: loader, blocked"] because Ann is waiting for Bob to merge the synonym-type schema change [source: file:sources/meetings/2026-11-18-weekly-sync.md "Ann can't start the MONDO loader until Bob merges the schema change for synonym types"].
+</code></pre>
+<h3 id="rules">Rules</h3>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REFERENCE</code> is an LRV reference ID: <code>file:</code> for a snapshot in the repo (the v1 default), <code>url:</code> for a public web page, or any other prefix LRV knows.</td>
+<td>The marker is passed to LRV unchanged. A bare path gets <code>No source found for reference type</code>.</td>
+</tr>
+<tr>
+<td><code>EXCERPT</code> is copied word for word, in straight <code>"..."</code> or curly <code>“...”</code> quotes. It may use <code>...</code> and <code>[editorial notes]</code> (see <a href="../../concepts/editorial-conventions/">Editorial Conventions</a>).</td>
+<td>LRV ignores differences in case, punctuation and spacing. Any other change in wording fails.</td>
+</tr>
+<tr>
+<td>An excerpt cannot contain a double quote.</td>
+<td>It would end the excerpt early. Quote around it, or use <code>...</code>.</td>
+</tr>
+<tr>
+<td>The whole marker stays on one line, and reports are not hard-wrapped.</td>
+<td><code>validate text-file</code> reads one line at a time. Set your editor or formatter to keep each paragraph on one line (Prettier: <code>proseWrap: never</code>).</td>
+</tr>
+<tr>
+<td>One marker per fact. A <em>because</em> sentence usually needs two.</td>
+<td>The excerpt can only vouch for the part of the sentence it covers.</td>
+</tr>
+<tr>
+<td>The excerpt includes the words that identify the fact, not just the number: <code>"Diseases: 200"</code>, not <code>"200"</code>.</td>
+<td><code>"200"</code> could match any 200 in the file.</td>
+</tr>
+<tr>
+<td>Numbers are quoted as the source writes them: <code>"Synonyms: 1,431"</code>, not <code>"1431"</code>.</td>
+<td>A match must start and end on whole words, so <code>"Open issues: 1"</code> correctly fails against <code>Open issues: 12</code>, but this also means a reformatted number fails.</td>
+</tr>
+<tr>
+<td>Opinions, forecasts and recommendations are tagged <code>[assessment]</code> instead of a source. <strong>Proposed.</strong></td>
+<td>The tag makes it explicit that the PM chose to leave the statement unsourced, and the lint step can enforce that every bullet has one or the other.</td>
+</tr>
+<tr>
+<td>A fact with nothing to quote, such as "no reply yet", is tagged <code>[unsourced: &lt;reason&gt;]</code>. <strong>Proposed.</strong></td>
+<td>Status reports have many of these, and calling them assessments would be wrong. The reason appears in the review table, so the PM can decide whether it's good enough.</td>
+</tr>
+</tbody>
+</table>
+<p>The syntax is meant to read like a citation in plain markdown. It doesn't
+collide with markdown links (<code>[text](url)</code>), because it must start with
+<code>[source:</code>. And a single regular expression pulls it out.</p>
+<h3 id="why-a-regex-and-what-else-is-possible">Why a regex, and what else is possible</h3>
+<p>LRV has two ways in. <code>validate data</code> reads YAML or JSON records against a
+LinkML schema, which suits curated datasets but not a report people read.
+<code>validate text-file</code> pulls quotes out of any text file with a regular
+expression you supply. For a report in markdown, the regex is the only option
+today.</p>
+<p>It works, but it's awkward. You write and maintain the regex yourself. It reads
+one line at a time, it's case-sensitive, it can't cope with a double quote
+inside an excerpt, and anything it doesn't match is skipped without a warning
+(see <a href="#5-the-regex-is-brittle-lint-for-it">the lint step</a>). Other projects hit
+the same limits:
+<a href="https://github.com/linkml/linkml-reference-validator/issues/40">linkml/linkml-reference-validator#40</a>
+comes from markdown that cites papers as <code>@ref PMID:… "title" excerpt: "…"</code>,
+where checking both the title and the excerpt takes two runs.</p>
+<p>The alternative is an HTML span. Markdown allows inline HTML, so the claim
+itself can be wrapped:</p>
+<pre><code class="language-html">&lt;span data-source="file:sources/github/acme-disease-db/issue-234.md"
+      data-excerpt="labels: loader, blocked"&gt;Issue 234 is blocked&lt;/span&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Bracket marker</th>
+<th>HTML span</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>For</td>
+<td>Works with LRV today. Reads as plain text in any editor, including a Google Doc, so it survives a move to Docs.</td>
+<td>Read with an HTML parser, not a regex: it can wrap across lines, an excerpt can hold <code>&amp;quot;</code>, and broken markup can be reported instead of skipped. Marks exactly which words the claim covers. Hidden when the report is rendered, although the raw file still needs stripping.</td>
+</tr>
+<tr>
+<td>Against</td>
+<td>Needs a hand-written regex, with the limits above. Doesn't say where the claim starts: the review table guesses, from the end of the previous marker.</td>
+<td>Noisy to write and to read in raw markdown. Google Docs has no inline HTML, so in a doc the tags are typed text that every reader sees. LRV can't read claims from spans in a document yet.</td>
+</tr>
+</tbody>
+</table>
+<p>The nearest existing proposal is
+<a href="https://github.com/linkml/linkml-reference-validator/issues/91">linkml/linkml-reference-validator#91</a>
+(open). It puts spans to a different use: <code>&lt;span role="…"&gt;</code> inside an excerpt,
+marking which words support which part of a claim, with LRV removing the tags
+before matching. It's aimed at excerpts in data files rather than whole
+documents. But it targets the gap this page leaves to the PM's review, a real
+excerpt behind a wrong claim (see <a href="#4-what-a-pass-means">What a pass means</a>), by
+making each link between claim and evidence explicit.</p>
+<h2 id="2-snapshot-sources-into-the-project-repo">2. Snapshot sources into the project repo</h2>
+<p>Every source the agent may cite is saved as a markdown file in the PM's
+project repo:</p>
+<pre><code class="language-text">project-repo/
+├── sources/
+│   ├── meetings/2026-11-18-weekly-sync.md
+│   ├── gdrive/1AbCdEfGhIjK--roadmap.md
+│   ├── github/acme-disease-db/issue-234.md
+│   ├── metrics/2026-11-30-db-stats.md
+│   └── metrics/2026-11-30-github.md
+└── reports/
+    └── 2026-11-monthly.md
+</code></pre>
+<p>Snapshots, rather than live lookups, because:</p>
+<ul>
+<li><strong>The check is reproducible.</strong> The report is checked against what the agent
+  read on report day. Live sources change: an issue is relabelled, the meeting
+  notes are tidied, and a check next week fails, or passes, for reasons that
+  have nothing to do with the report.</li>
+<li><strong>It works for every source today.</strong> LRV has no Google Docs source and no
+  GitHub-issue source, but it reads local markdown files.</li>
+<li><strong>It stays private.</strong> LRV never writes <code>file:</code> content to its cache (see
+  <a href="../../how-to/use-local-files-and-urls/#local-files-are-not-cached">Using Local Files</a>),
+  so meeting notes don't get copied into a committed <code>references_cache/</code>.</li>
+</ul>
+<p><strong>The snapshot must come from an export tool, never from the agent.</strong> If the
+agent retypes or summarises a Google Doc into <code>sources/</code>, it is checking its
+claims against its own writing, and the check proves nothing.</p>
+<p>Each snapshot starts with a small header saying where it came from. LRV reads
+the header as ordinary text, which does no harm, and the publish step can use
+<code>source_url</code> to turn markers into links.</p>
+<pre><code class="language-markdown">---
+source_url: https://github.com/acme/disease-db/issues/234
+retrieved: 2026-11-30
+---
+</code></pre>
+<h3 id="google-docs">Google Docs</h3>
+<p>In Google Docs, use <strong>File → Download → Markdown (.md)</strong>. Name the file after
+the document ID in the doc's URL (<code>docs.google.com/document/d/&lt;docId&gt;/edit</code>) so
+it can be traced back, and add the header:</p>
+<pre><code class="language-markdown">---
+source_url: https://docs.google.com/document/d/1AbCdEfGhIjK/edit
+retrieved: 2026-11-30
+---
+</code></pre>
+<p>To automate this, export through the Google Drive API, which can export a Doc
+as Markdown. Whichever way you export, the export tool must write the file, not
+the agent.</p>
+<p>This is clunky: one export per doc, every month. It should be easy to teach LRV
+a convention so a marker names the file directly, such as <code>gdrive:&lt;fileId&gt;</code> for
+a Doc, plus a tab for a Sheet. See <a href="#what-lrv-could-add">What LRV could add</a>.</p>
+<h3 id="github-issues">GitHub issues</h3>
+<p>This script writes an issue and its comments to
+<code>sources/github/&lt;owner&gt;-&lt;repo&gt;/issue-&lt;n&gt;.md</code>, with the state, labels and
+assignees on their own lines so they can be quoted:</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# Usage: snapshot_issue.sh OWNER/REPO NUMBER
+set -euo pipefail
+repo=$1; num=$2
+out=sources/github/${repo/\//-}/issue-$num.md
+mkdir -p "$(dirname "$out")"
+{
+  gh api "repos/$repo/issues/$num" --jq '"---\nsource_url: \(.html_url)\nretrieved: \(now|strftime("%Y-%m-%d"))\n---\n\n# \(.title) (#\(.number))\n\nstate: \(.state)\nlabels: \([.labels[].name]|join(", "))\nassignees: \([.assignees[].login]|join(", "))\n\n\(.body // "")\n"'
+  gh api "repos/$repo/issues/$num/comments?per_page=100" \
+    --jq '.[] | "\n---\n\n**\(.user.login)** commented on \(.created_at[0:10]):\n\n\(.body)\n"'
+} &gt; "$out"
+echo "$out"
+</code></pre>
+<p>The result looks like this:</p>
+<pre><code class="language-markdown">---
+source_url: https://github.com/acme/disease-db/issues/234
+retrieved: 2026-11-30
+---
+
+# Load MONDO synonyms (#234)
+
+state: open
+labels: loader, blocked
+assignees: ann
+
+Load exact and related synonyms from MONDO into the synonym table.
+
+---
+
+**ann** commented on 2026-11-19:
+
+Blocked on the synonym-type schema change (#229).
+</code></pre>
+<h3 id="counts-and-other-github-metadata">Counts and other GitHub metadata</h3>
+<p><strong>Never let the agent count.</strong> "37 open issues" doesn't appear in any document,
+so a script has to write it into one, and the agent then quotes it:</p>
+<pre><code class="language-bash">repo=acme/disease-db
+count() { gh api -X GET search/issues -f q="repo:$repo $1" --jq .total_count; }
+out=sources/metrics/$(date +%F)-github.md
+{
+  printf -- '---\ngenerated: %s\n---\n\n' "$(date -u +%FT%TZ)"
+  printf '# GitHub metrics for %s, %s\n\n' "$repo" "$(date +%F)"
+  printf 'Open issues: %s\n' "$(count 'is:issue is:open')"
+  printf 'Open pull requests: %s\n' "$(count 'is:pr is:open')"
+  printf 'Issues closed in November: %s\n' "$(count 'is:issue closed:2026-11-01..2026-11-30')"
+} &gt; "$out"
+</code></pre>
+<p>Database statistics work the same way. A <code>db_stats.py</code> script writes
+<code>Diseases: 200</code>, and the report says
+<code>The database holds 200 diseases [source: file:sources/metrics/2026-11-30-db-stats.md "Diseases: 200"]</code>.</p>
+<h3 id="web-pages">Web pages</h3>
+<p>A <code>url:</code> reference works directly in a marker:</p>
+<pre><code class="language-markdown">The vendor's plan includes 10 seats [source: url:https://example.com/pricing "Team plan includes 10 seats"].
+</code></pre>
+<p>LRV caches the page it fetches in <code>cache_dir</code>, and that cached copy is your
+snapshot. For a page that changes often, save a copy under <code>sources/web/</code>
+instead and cite it with <code>file:</code>.</p>
+<h3 id="alternative-github-issues-fetched-live">Alternative: GitHub issues fetched live</h3>
+<p>An issue can also be fetched live as a <a href="../../how-to/add-reference-source/">JSON API source</a>,
+with no snapshot step. Put this in <code>.linkml-reference-validator-sources.yaml</code>:</p>
+<pre><code class="language-yaml">sources:
+  GHISSUE:
+    url_template: "https://api.github.com/repos/{id}"
+    fields:
+      title: "$.title"
+      content:
+        state: "$.state"
+        first label: "$.labels[0].name"
+        second label: "$.labels[1].name"
+        body: "$.body"
+</code></pre>
+<p>Then cite, for example, <code>GHISSUE:acme/disease-db/issues/234</code>. This works
+today, with limits:</p>
+<ul>
+<li>Only the fields you list are read, each as a <code>name: value</code> line (see
+  <a href="../../how-to/add-reference-source/#quoting-several-fields">Quoting several fields</a>).
+  Each label needs its own line, because a path gives only its first match.</li>
+<li>Comments are left out. GitHub serves them from a separate address, and a
+  source reads only one.</li>
+<li>A private repo needs <code>headers: {Authorization: "Bearer ${GITHUB_TOKEN}"}</code>.</li>
+<li>Unlike <code>file:</code> content, the issue body is written to <code>cache_dir</code>. Don't commit
+  that cache for a private repo.</li>
+<li>The check is not reproducible: next month the issue may say something else.</li>
+</ul>
+<p>For v1, use snapshots.</p>
+<h2 id="3-check-the-report">3. Check the report</h2>
+<p><strong>The PM doesn't type any of this.</strong> They ask the agent to "check the November
+report", and the <a href="#a-skill-for-the-agent-proposed">skill</a> runs the commands. Or
+a <a href="#run-it-automatically-with-a-claude-code-hook">Claude Code hook</a> runs the
+check every time the agent writes or edits a report, whether anyone asked or
+not. The commands are here so you can see what runs.</p>
+<p>Here is the agent's draft. Two of its claims are wrong:</p>
+<pre><code class="language-markdown"># Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-db-stats.md "Diseases: 200"].
+- Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acme-disease-db/issue-234.md "labels: loader, blocked"] because Ann is waiting for Bob to merge the synonym-type schema change [source: file:sources/meetings/2026-11-18-weekly-sync.md "Ann can't start the MONDO loader until Bob merges the schema change for synonym types"].
+- The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18-weekly-sync.md "slip the December release to 12 Dec"].
+
+## Risks
+
+- Bob expects to merge the schema change by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 20 Nov"].
+- Carla has already approved the loader PR [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
+- Loader work may slip into January [assessment].
+</code></pre>
+<p>The meeting notes it cites say:</p>
+<pre><code class="language-markdown">## Loader
+
+- Ann can't start the MONDO loader until Bob merges the schema change for
+  synonym types. Bob expects to merge it by 25 Nov.
+- Carla will review the loader PR once it exists.
+</code></pre>
+<p>Run <code>validate text-file</code> with a regex for the marker. The reference is capture
+group 1 and the excerpt is group 2:</p>
+<pre><code class="language-bash">linkml-reference-validator validate text-file reports/2026-11-monthly.md \
+  --regex '\[source:[ \t]*(\S+)[ \t]+["“]([^"“”\n]+)["”]\]' \
+  --ref-group 1 --text-group 2
+</code></pre>
+<p>Output (header trimmed):</p>
+<pre><code class="language-text">Found 6 match(es) to validate
+
+Line 5: - The database now holds 200 diseases [source: file:sources/metrics/2026-11-30-d...
+  ✓ VALID: Supporting text validated successfully in file:sources/metrics/2026-11-30-db-stats.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acm...
+  ✓ VALID: Supporting text validated successfully in file:sources/github/acme-disease-db/issue-234.md
+
+Line 6: - Issue 234 (loading MONDO synonyms) is blocked [source: file:sources/github/acm...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 7: - The December release moves to 12 Dec [source: file:sources/meetings/2026-11-18...
+  ✓ VALID: Supporting text validated successfully in file:sources/meetings/2026-11-18-weekly-sync.md
+
+Line 11: - Bob expects to merge the schema change by 20 Nov [source: file:sources/meeting...
+  ✗ INVALID: Text part not found as substring: 'Bob expects to merge it by 20 Nov'
+
+Line 12: - Carla has already approved the loader PR [source: file:sources/meetings/2026-1...
+  ✗ INVALID: Text part not found as substring: 'Carla approved the loader PR'
+
+============================================================
+Validation Summary:
+  Total validations: 6
+  Valid: 4
+  Invalid: 2
+  Errors: 2
+
+✗ Some validations failed
+</code></pre>
+<p>The exit status is 1. One failure is a misremembered date. The other is an
+approval that never happened: the notes say Carla <em>will</em> review the PR. If the
+agent cites a meeting that never took place, the file doesn't exist and LRV
+says so:</p>
+<pre><code class="language-text">  ✗ INVALID: Could not fetch reference: file:sources/meetings/2026-11-25-sync.md
+</code></pre>
+<p>The agent fixes each failure by going back to the source, never by editing the
+excerpt until it passes. Then it reruns the check:</p>
+<pre><code class="language-text">Validation Summary:
+  Total validations: 5
+  Valid: 5
+  Invalid: 0
+  Errors: 0
+
+✓ All validations passed!
+</code></pre>
+<h2 id="4-what-a-pass-means">4. What a pass means</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Caught by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Invented excerpt, or an excerpt from a different file</td>
+<td>LRV: <code>not found as substring</code></td>
+</tr>
+<tr>
+<td>Wrong number, date or name inside the excerpt</td>
+<td>LRV</td>
+</tr>
+<tr>
+<td>Cited source doesn't exist</td>
+<td>LRV: <code>Could not fetch reference</code></td>
+</tr>
+<tr>
+<td>Marker typo, an excerpt containing <code>"</code>, or a marker split across lines</td>
+<td>Nothing: the regex skips it without a warning. See <a href="#5-the-regex-is-brittle-lint-for-it">the lint step</a>.</td>
+</tr>
+<tr>
+<td>Bullet with no marker at all</td>
+<td>The lint step. In running prose, only the PM's review.</td>
+</tr>
+<tr>
+<td>Real excerpt, wrong claim</td>
+<td>The PM's review</td>
+</tr>
+<tr>
+<td>Claim tagged <code>[unsourced: &lt;reason&gt;]</code> that isn't true</td>
+<td>The PM's review. LRV has nothing to check.</td>
+</tr>
+<tr>
+<td>The source itself is wrong or out of date</td>
+<td>Nobody. The snapshot's <code>retrieved</code> date makes it visible.</td>
+</tr>
+</tbody>
+</table>
+<p>The "real excerpt, wrong claim" row is the one to understand. This passes:</p>
+<pre><code class="language-markdown">- Bob will merge by 20 Nov [source: file:sources/meetings/2026-11-18-weekly-sync.md "Bob expects to merge it by 25 Nov"].
+</code></pre>
+<p>LRV checked the excerpt, not the sentence before it. That gap is why step 4 is
+a human reading each claim beside its excerpt. An LLM check of whether the
+excerpt supports the claim can flag cases like this, and the how-to offers it as
+an <a href="../../how-to/check-markdown-reports/#7-review-each-claim-beside-its-excerpt">optional first pass</a>
+before the PM's review. But it's a second probabilistic check, not a guarantee,
+so the PM still reads every row.</p>
+<p>LRV catches the failure that worries PMs most: a confident, specific statement
+with nothing behind it. What's left is a claim that misreads a real excerpt,
+and the PM can spot that by reading the two side by side.</p>
+<h2 id="5-the-regex-is-brittle-lint-for-it">5. The regex is brittle: lint for it</h2>
+<p><code>validate text-file</code> reports on the markers it extracts and says nothing about
+the ones it doesn't. In a test file with 8 markers it found 5. These three were
+skipped without a warning:</p>
+<pre><code class="language-markdown">- Case typo [Source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla approved the loader PR"].
+- Inner quote [source: file:sources/github/acme-disease-db/issue-234.md "the "synonym-type" schema change"].
+- Hard wrapped [source: file:sources/meetings/2026-11-18-weekly-sync.md "Carla
+  approved the loader PR"].
+</code></pre>
+<p>Two of those three excerpts are false. So the regex check needs a companion
+that looks for anything resembling a marker and compares it with what the regex
+found.</p>
+<p><strong>Proposed:</strong> <code>report_claims.py</code>, a small script that lints markers, strips
+them and builds a review table, using the same regex as the LRV command. Its
+<code>lint</code> mode also fails on a bullet with no marker, <code>[assessment]</code> or
+<code>[unsourced: ...]</code>, and on a report with no well-formed markers at all. The script, and
+<code>check-report.sh</code>, which runs the lint and the LRV check together, are listed
+in full in
+<a href="../../how-to/check-markdown-reports/#5-catch-markers-the-check-skips">Checking a Markdown Report Against Local Sources</a>.</p>
+<p>On the 8-marker test file, where the three markers above are lines 6 to 8:</p>
+<pre><code class="language-bash">python3 scripts/report_claims.py lint reports/brittle.md
+</code></pre>
+<pre><code class="language-text">reports/brittle.md: line 6: malformed [source: ...] marker (will not be checked)
+reports/brittle.md: line 7: malformed [source: ...] marker (will not be checked)
+reports/brittle.md: line 8: malformed [source: ...] marker (will not be checked)
+</code></pre>
+<h3 id="run-it-automatically-with-a-claude-code-hook">Run it automatically with a Claude Code hook</h3>
+<p>A Claude Code hook is a command that Claude Code itself runs at a fixed point,
+such as after every file edit. The agent can't forget or skip it, as it might a
+step in a skill. This hook checks a report each time the agent writes or edits
+one, by running <code>scripts/check-report.sh</code> from the how-to. When the check
+fails, the hook exits with status 2, and Claude Code passes the failures back
+to the agent to fix. The hook script needs <code>jq</code>. In <code>.claude/settings.json</code>:</p>
+<pre><code class="language-json">{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/check-report-hook.sh" }
+        ]
+      }
+    ]
+  }
+}
+</code></pre>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# scripts/check-report-hook.sh: check a report whenever the agent writes or edits one.
+cd "${CLAUDE_PROJECT_DIR:-.}"
+f=$(jq -r '.tool_input.file_path // empty')
+case "$f" in
+  *.stakeholder.md) exit 0 ;;
+  "$PWD"/reports/*.md | reports/*.md) ;;
+  *) exit 0 ;;
+esac
+scripts/check-report.sh "$f" &gt;&amp;2 || exit 2
+</code></pre>
+<p>Tried on the example files: it exits 2 with the failures for the draft and for
+the file with malformed markers. It exits 0 for the fixed report, and for files
+outside the project's <code>reports/</code> folder, including a <code>reports/</code> folder nested
+under <code>sources/</code>.</p>
+<p><strong>This hook has a gap.</strong> <code>Write|Edit</code> matches only Claude Code's file tools. If
+the agent creates the report with a shell command, such as
+<code>cat &gt; reports/2026-11-monthly.md</code>, the hook doesn't run and the report isn't
+checked. A Stop hook, which runs when the agent tries to finish, can close the
+gap. It isn't given a file path, so its script has to find the reports to check
+itself. The <code>check-report.sh … &amp;&amp; … strip</code> command under
+<a href="#stakeholder-copy">Stakeholder copy</a> also checks the report again before
+anything is sent.</p>
+<h2 id="6-review-and-publish">6. Review and publish</h2>
+<h3 id="review-table">Review table</h3>
+<p><code>review</code> mode gives the PM one row per claim to check by eye. A claim tagged
+<code>[unsourced: ...]</code> gets a row too, with its reason in place of an excerpt:</p>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Claim</th>
+<th>Excerpt</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5</td>
+<td>The database now holds 200 diseases</td>
+<td>Diseases: 200</td>
+<td><code>file:sources/metrics/2026-11-30-db-stats.md</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Issue 234 (loading MONDO synonyms) is blocked</td>
+<td>labels: loader, blocked</td>
+<td><code>file:sources/github/acme-disease-db/issue-234.md</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>because Ann is waiting for Bob to merge the synonym-type schema change</td>
+<td>Ann can't start the MONDO loader until Bob merges the schema change for synonym types</td>
+<td><code>file:sources/meetings/2026-11-18-weekly-sync.md</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>The December release moves to 12 Dec</td>
+<td>slip the December release to 12 Dec</td>
+<td><code>file:sources/meetings/2026-11-18-weekly-sync.md</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>Bob expects to merge the schema change by 25 Nov</td>
+<td>Bob expects to merge it by 25 Nov</td>
+<td><code>file:sources/meetings/2026-11-18-weekly-sync.md</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="stakeholder-copy">Stakeholder copy</h3>
+<p>The copy that goes out is the checked report with the markers removed, and
+nothing else changed. <code>strip</code> runs the lint but not LRV, so it's chained after
+the full check, and a report that fails is never stripped:</p>
+<pre><code class="language-bash">scripts/check-report.sh reports/2026-11-monthly.md &amp;&amp; python3 scripts/report_claims.py strip reports/2026-11-monthly.md &gt; reports/2026-11-monthly.stakeholder.md
+</code></pre>
+<pre><code class="language-markdown"># Disease DB: November 2026 report
+
+## Highlights
+
+- The database now holds 200 diseases.
+- Issue 234 (loading MONDO synonyms) is blocked because Ann is waiting for Bob to merge the synonym-type schema change.
+- The December release moves to 12 Dec.
+
+## Risks
+
+- Bob expects to merge the schema change by 25 Nov.
+- Loader work may slip into January.
+</code></pre>
+<p><strong>Use a script to strip, not the agent.</strong> An agent asked to "tidy up the report
+for stakeholders" will also rephrase it, and can put back exactly the kind of
+claim you just checked. If the prose needs changing, change the checked report
+and run the check again.</p>
+<p>People edit the copy too, once it's in a Google Doc or an email. Before it goes
+out, <a href="../../how-to/check-markdown-reports/#8-make-the-copy-to-send">compare the final text with a fresh copy</a>
+to catch edits nobody checked.</p>
+<p>Other ways to publish, depending on the audience:</p>
+<ul>
+<li><strong>Strip</strong> (above), for external stakeholders.</li>
+<li><strong>Footnotes</strong>, for internal readers: replace each marker with <code>[^n]</code> and link
+  the footnote to the snapshot's <code>source_url</code>. <strong>Proposed.</strong></li>
+<li><strong>Keep the markers</strong>, for the team, who may want to follow them.</li>
+</ul>
+<h3 id="a-skill-for-the-agent-proposed">A skill for the agent (Proposed)</h3>
+<p>A skill puts the convention and the checks into one set of instructions the
+agent follows every month. With it, the PM works in plain words ("draft the
+November report", "check it", "make the stakeholder copy") and never types a
+command. A draft:</p>
+<pre><code class="language-markdown">---
+name: project-report-claims
+description: Draft, check and publish project status reports whose factual statements carry [source: ...] markers checked by linkml-reference-validator. Use when writing a weekly or monthly report from meeting notes, GitHub issues, Google Docs exports or metrics snapshots, or when preparing the stakeholder copy of such a report.
+---
+
+# Project report claims
+
+## Draft
+- Cite only files under sources/. If a fact's source isn't there, ask the PM
+  for a snapshot. Never cite a live document or your memory, and never write
+  files in sources/ yourself.
+- End every factual statement with [source: file:&lt;path&gt; "&lt;excerpt&gt;"]. Copy the
+  excerpt from the file; never paraphrase inside the quotes.
+- One marker per fact. A "because" sentence usually needs two.
+- Tag opinions, forecasts and recommendations with [assessment].
+- Tag a fact that no document records, such as "no reply yet", with
+  [unsourced: &lt;reason&gt;]. Never use it for a claim that failed the check.
+- Keep each paragraph or bullet on one line.
+
+## Check
+Run scripts/check-report.sh &lt;report&gt;. For each failure, reopen the source and
+then fix the excerpt to the real wording, fix the claim to match the source,
+or delete the claim. Never edit a snapshot to make a check pass. Rerun until
+it passes.
+
+## Hand over
+Show the PM the output of `python3 scripts/report_claims.py review &lt;report&gt;`
+and say how many claims were checked and how many statements are tagged
+[assessment] or [unsourced: ...].
+
+## Publish
+Only after the PM has reviewed the table, run
+`scripts/check-report.sh &lt;report&gt; &amp;&amp; python3 scripts/report_claims.py strip &lt;report&gt; &gt; &lt;report-stem&gt;.stakeholder.md`,
+so a report that fails the check is never stripped.
+Don't edit or rephrase the stripped copy. If the wording must change, change
+the checked report and check again.
+</code></pre>
+<h2 id="what-lrv-could-add">What LRV could add</h2>
+<p>These would make the convention less fragile. None of them exist yet.</p>
+<ul>
+<li><strong>A built-in claim syntax</strong> (for example <code>validate markdown</code>) so users don't
+  have to write the regex. It could report malformed markers instead of
+  skipping them, accept markers that wrap across lines, and count coverage. It
+  could accept the bracket marker, the
+  <a href="#why-a-regex-and-what-else-is-possible">span form</a>, or both.</li>
+<li><strong>A <code>gdrive:</code> reference prefix</strong>: <code>gdrive:&lt;fileId&gt;</code> for a Doc, and something
+  like <code>gdrive:&lt;fileId&gt;#&lt;tab&gt;</code> for one tab of a Sheet. It would look for an
+  exported snapshot in a configured directory first, so v1
+  <code>file:sources/gdrive/&lt;fileId&gt;--*.md</code> citations can switch over without other
+  changes. Otherwise it would fetch the text itself, as Markdown for a Doc and
+  as rows for a Sheet tab, which removes the manual export. It's a small source
+  plugin of the kind LRV already has for DOIs and URLs. Tab names would need a
+  form without spaces to fit in a marker.</li>
+<li><strong>A <code>gh:owner/repo#234</code> reference prefix</strong> that reads the body, comments,
+  labels and state as one text. A <a href="#alternative-github-issues-fetched-live"><code>GHISSUE</code> source</a>
+  can already read all of these except the comments.</li>
+<li><strong>Working in Google Docs directly:</strong> markers in the doc, exported and checked,
+  with failures posted back as comments on the doc.</li>
+</ul>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="../../how-to/use-local-files-and-urls/">Using Local Files and URLs</a></li>
+<li><a href="../../concepts/editorial-conventions/">Editorial Conventions</a></li>
+<li><a href="../../how-to/add-reference-source/">Adding a Custom Reference Source</a></li>
+<li><a href="../../reference/cli/#validate-text-file"><code>validate text-file</code></a></li>
+</ul>
+</article>
+</div>
+<script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+</div>
+</main>
+<footer class="md-footer">
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" rel="noopener" target="_blank">
+      Material for MkDocs
+    </a>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div>
+<script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.tabs.link"], "search": "../../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+<script src="../../assets/javascripts/bundle.e71a0d61.min.js"></script>
+<script type="module">import mermaid from "https://unpkg.com/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({});</script></body>
+</html>

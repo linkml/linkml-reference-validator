@@ -41,6 +41,10 @@
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
+         <loc>https://linkml.github.io/linkml-reference-validator/how-to/check-markdown-reports/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
          <loc>https://linkml.github.io/linkml-reference-validator/how-to/export-cache-to-zotero/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
@@ -142,6 +146,10 @@
     </url>
     <url>
          <loc>https://linkml.github.io/linkml-reference-validator/tutorials/complete-workflow/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://linkml.github.io/linkml-reference-validator/use-cases/project-reports/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
 </urlset>

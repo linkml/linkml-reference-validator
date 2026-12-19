@@ -49,6 +49,13 @@ You need:
 - Python 3, for the small helper script in step 5
 - A project folder, ideally a git repository, that you run every command from
 
+The example project in this guide is also in the LRV repository, in
+[`examples/project-reports`](https://github.com/linkml/linkml-reference-validator/tree/main/examples/project-reports).
+It has the sources, the draft and finished reports, and the scripts from steps
+5 and 6. You can copy the scripts from there instead of from this page. LRV's
+test suite checks that those files match this page, and that running them
+gives the output shown here.
+
 ## 1. Put your sources in one folder
 
 Keep everything a report may cite under `sources/`, and the reports themselves
@@ -480,7 +487,8 @@ to 8.
 **Check for edits made after stripping.** Once the copy is pasted into a Google
 Doc or an email, people keep editing it, and nothing checks those edits. Just
 before it goes out, download the final text as markdown and compare it with a
-fresh copy from the checked report:
+fresh copy from the checked report. Here the download is
+`~/Downloads/2026-11-monthly.md`; use wherever yours went:
 
 ```bash
 python3 scripts/report_claims.py strip reports/2026-11-monthly.md | diff - ~/Downloads/2026-11-monthly.md

@@ -302,6 +302,9 @@ today, with limits:
 - A private repo needs `headers: {Authorization: "Bearer ${GITHUB_TOKEN}"}`.
 - Unlike `file:` content, the issue body is written to `cache_dir`. Don't commit
   that cache for a private repo.
+- Changing `fields` doesn't refresh issues already in the cache: they keep the
+  text they were cached with. Re-fetch each one you cite with
+  `linkml-reference-validator cache reference GHISSUE:acme/disease-db/issues/234 --force`.
 - The check is not reproducible: next month the issue may say something else.
 
 For v1, use snapshots.
@@ -453,13 +456,17 @@ Two of those three excerpts are false. So the regex check needs a companion
 that looks for anything resembling a marker and compares it with what the regex
 found.
 
-**Proposed:** `report_claims.py`, a small script that lints markers, strips
+The companion is `report_claims.py`, a small script that lints markers, strips
 them and builds a review table, using the same regex as the LRV command. Its
 `lint` mode also fails on a bullet with no marker, `[assessment]` or
 `[unsourced: ...]`, and on a report with no well-formed markers at all. The script, and
 `check-report.sh`, which runs the lint and the LRV check together, are listed
 in full in
 [Checking a Markdown Report Against Local Sources](../how-to/check-markdown-reports.md#5-catch-markers-the-check-skips).
+They're examples to copy into your project, not part of LRV itself. Ready-made
+copies, with the hook script below and the how-to's example files, are in
+[`examples/project-reports`](https://github.com/linkml/linkml-reference-validator/tree/main/examples/project-reports),
+where LRV's tests run them.
 
 On the 8-marker test file, where the three markers above are lines 6 to 8:
 

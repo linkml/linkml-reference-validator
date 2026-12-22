@@ -917,15 +917,17 @@ Other private downloads, such as through an institutional proxy, are checked.
 `cache enrich` reports a refused file as `declined	identity_mismatch`.
 
 If the check declines a real paper, for example a scan with poor text or a PDF
-whose title comes out mangled, turn it off for that fetch and force it:
+whose title comes out mangled, turn it off and force that one reference. Make a
+copy of the config you already use, so the cache directory and providers stay
+the same, and add one line to it (inside its `validation:` section, if it has
+one):
 
 ```yaml
-# no-identity-check.yaml
 check_full_text_identity: false
 ```
 
 ```bash
-linkml-reference-validator cache reference PMID:12345678 --force --config no-identity-check.yaml
+linkml-reference-validator cache reference PMID:12345678 --force --config my-config-no-identity-check.yaml
 ```
 
 Without `--force` the declined entry is not retried until the extractor version

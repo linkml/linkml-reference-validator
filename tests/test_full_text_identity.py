@@ -386,6 +386,29 @@ def test_the_check_can_be_turned_off_for_a_wrong_decline(tmp_path, html_server):
     assert ref.content_type == "full_text_html"
 
 
+def test_the_documented_cli_way_out_works(tmp_path, html_server):
+    """`cache reference <id> --force --config <file with the check off>`, as the docs say."""
+    fetcher = wrong_index_fetcher(tmp_path, html_server)
+    assert fetcher.fetch("IDTEST:ret").full_text_declined == IDENTITY_MISMATCH
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        f"cache_dir: {fetcher.config.cache_dir}\n"
+        "rate_limit_delay: 0\n"
+        "full_text_providers: [wrong_index]\n"
+        f"full_text_providers_file: {fetcher.config.full_text_providers_file}\n"
+        "check_full_text_identity: false\n"
+    )
+
+    result = CliRunner().invoke(
+        app, ["cache", "reference", "IDTEST:ret", "--force", "--config", str(config)]
+    )
+
+    assert result.exit_code == 0, result.output
+    cached = next(fetcher.config.cache_dir.glob("*.md")).read_text()
+    assert "content_type: full_text_html" in cached
+    assert "identity_mismatch" not in cached
+
+
 class _WrongFileProvider(FullTextProvider):
     """Points every work at whatever page ``url`` names, like a confused index."""
 
@@ -425,6 +448,7 @@ def test_cache_enrich_names_the_mismatch(tmp_path, html_server):
 
     assert result.exit_code == 0, result.output
     assert f"DOI:{RET_DOI}\tdeclined\tidentity_mismatch" in result.output
+    assert "Found: 1" in result.output  # found by the provider, refused on download
     assert "Applied: 0" in result.output
 
 

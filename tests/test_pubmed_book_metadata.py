@@ -122,7 +122,9 @@ def test_a_chapter_names_its_book_publisher():
 
 
 def test_a_journal_article_has_no_book_metadata():
-    soup = BeautifulSoup(b"<PubmedArticleSet><PubmedArticle/></PubmedArticleSet>", "xml")
+    soup = BeautifulSoup(
+        b"<PubmedArticleSet><PubmedArticle/></PubmedArticleSet>", "xml"
+    )
     assert PMIDSource._parse_book_metadata(soup) == {}
 
 
@@ -136,6 +138,23 @@ def test_a_book_keeps_its_publication_types(pmid, expected):
     assert PMIDSource()._parse_publication_types(soup) == expected
 
 
+def test_a_journal_article_keeps_only_its_listed_types():
+    """Types come from the list alone, not from anywhere else in the record."""
+    soup = BeautifulSoup(
+        b"<PubmedArticleSet><PubmedArticle><MedlineCitation><Article>"
+        b"<PublicationTypeList>"
+        b'<PublicationType UI="D016428">Journal Article</PublicationType>'
+        b'<PublicationType UI="D016454">Review</PublicationType>'
+        b"</PublicationTypeList></Article>"
+        b"<CommentsCorrectionsList><CommentsCorrections>"
+        b"<PublicationType>Comment</PublicationType>"
+        b"</CommentsCorrections></CommentsCorrectionsList>"
+        b"</MedlineCitation></PubmedArticle></PubmedArticleSet>",
+        "xml",
+    )
+    assert PMIDSource()._parse_publication_types(soup) == ["Journal Article", "Review"]
+
+
 # --- the cache file --------------------------------------------------------
 
 
@@ -144,7 +163,10 @@ def test_a_nice_guideline_is_recognisable_as_a_book_in_its_cache(ncbi, config):
     ReferenceFetcher(config).fetch(f"PMID:{NICE}")
     header = cached_frontmatter(config, NICE)
 
-    assert header["publisher"] == "National Institute for Health and Care Excellence (NICE)"
+    assert (
+        header["publisher"]
+        == "National Institute for Health and Care Excellence (NICE)"
+    )
     assert header["publisher_location"] == "London"
     assert header["collection"] == NICE_COLLECTION
     assert header["publication_types"] == ["Review", "Practice Guideline"]
@@ -165,7 +187,9 @@ def test_book_metadata_survives_reload_and_rewrite(ncbi, config):
     ReferenceFetcher(config).fetch(f"PMID:{NICE}")
     reloaded = ReferenceFetcher(config).fetch(f"PMID:{NICE}")
 
-    assert reloaded.publisher == "National Institute for Health and Care Excellence (NICE)"
+    assert (
+        reloaded.publisher == "National Institute for Health and Care Excellence (NICE)"
+    )
     assert reloaded.publisher_location == "London"
     assert reloaded.collection == NICE_COLLECTION
 
@@ -176,14 +200,25 @@ def test_book_metadata_survives_reload_and_rewrite(ncbi, config):
 def test_lookup_shows_the_book_metadata(ncbi, config, tmp_path):
     # No full-text chain, as in the config fixture: PMC would ask for links.
     config_file = tmp_path / "config.yaml"
-    config_file.write_text("validation:\n  full_text_providers: []\n  rate_limit_delay: 0\n")
+    config_file.write_text(
+        "validation:\n  full_text_providers: []\n  rate_limit_delay: 0\n"
+    )
     result = CliRunner().invoke(
         app,
         [
-            "lookup", f"PMID:{NICE}", "--cache-dir", str(config.cache_dir),
-            "--config", str(config_file), "--format", "text",
+            "lookup",
+            f"PMID:{NICE}",
+            "--cache-dir",
+            str(config.cache_dir),
+            "--config",
+            str(config_file),
+            "--format",
+            "text",
         ],
     )
     assert result.exit_code == 0, result.output
-    assert "Publisher: National Institute for Health and Care Excellence (NICE), London" in result.output
+    assert (
+        "Publisher: National Institute for Health and Care Excellence (NICE), London"
+        in result.output
+    )
     assert f"Collection: {NICE_COLLECTION}" in result.output

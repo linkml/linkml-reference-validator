@@ -49,6 +49,8 @@ All other known fields are optional and may be null:
 - Book metadata, for a PubMed book or book chapter: `publisher`,
   `publisher_location`, and `collection` (the series, such as
   "National Institute for Health and Care Excellence: Guidelines").
+  Entries cached before these keys existed gain them only when fetched again,
+  for example with `cache reference --force`.
 - Extraction stamps: `extractor_version`, `html_full_text_version`,
   `xml_extraction_version`, `url_source_version`, `svg_extraction_version`, and
   `absent_content_version`.

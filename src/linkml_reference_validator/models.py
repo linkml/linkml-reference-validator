@@ -819,6 +819,17 @@ class ReferenceValidationConfig(BaseModel):
             "validation run."
         ),
     )
+    check_full_text_identity: bool = Field(
+        default=True,
+        description=(
+            "If True, a full-text file downloaded from a link must name the cited "
+            "work near its start (its DOI, or most of its title close together), "
+            "or it is declined as identity_mismatch. An index such as OpenAlex "
+            "sometimes points a work at another document. Turn this off only to "
+            "accept a real paper the check declined, for example a scan with poor "
+            "text, then re-fetch it with `cache reference --force`."
+        ),
+    )
     full_text_providers: list[str] = Field(
         default_factory=lambda: [
             "pmc", "bookshelf", "epmc_preprint", "unpaywall", "openalex"

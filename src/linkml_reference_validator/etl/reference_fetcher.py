@@ -14,6 +14,7 @@ from io import StringIO
 from pathlib import Path
 from typing import Any, Optional
 
+from bs4 import BeautifulSoup
 from ruamel.yaml import YAML  # type: ignore
 from ruamel.yaml.error import YAMLError  # type: ignore
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
@@ -45,6 +46,7 @@ from linkml_reference_validator.etl.sources.file import FileSource
 from linkml_reference_validator.etl.sources.wikipedia import WikipediaSource, canonical_title
 from linkml_reference_validator.etl.acquire import ContentAcquirer, resolve_format, sniff_format
 from linkml_reference_validator.etl.identifiers import build_identifiers
+from linkml_reference_validator.etl.identity import IDENTITY_MISMATCH, identity_problem
 from linkml_reference_validator.etl.fulltext.base import PUBLISHER_FREE_ACCESS
 from linkml_reference_validator.etl.extract import Extractor, ExtractorRegistry  # noqa: F401  (registers extractors)
 from linkml_reference_validator.etl.extract.pdf import PDFExtractor
@@ -299,6 +301,36 @@ CONTENT_MARKER = "## Content"
 #: One safe loader for the frontmatter reads on every cache-path lookup, rather
 #: than building a new one per call.
 _SAFE_YAML = YAML(typ="safe")
+
+
+def _page_identity(data: bytes) -> str:
+    """What a web page's own tags say it is: DOI and title, one per line.
+
+    The body text of a page can drop its heading, but publisher pages name the
+    article in Highwire, Dublin Core and PRISM tags, which a check that the
+    page is the cited work (#193) can read.
+
+    Examples:
+        >>> page = (b'<html><head><title>A study | Journal</title>'
+        ...         b'<meta name="citation_doi" content="10.1/abc"></head></html>')
+        >>> _page_identity(page).splitlines()
+        ['10.1/abc', 'A study | Journal']
+        >>> _page_identity(b"<html></html>")
+        ''
+    """
+    soup = BeautifulSoup(data, "html.parser")
+    names = {
+        "citation_doi", "citation_title", "dc.identifier", "dc.title",
+        "prism.doi", "og:title",
+    }
+    found = [
+        str(tag.get("content", "")).strip()
+        for tag in soup.find_all("meta")
+        if str(tag.get("name") or tag.get("property") or "").lower() in names
+    ]
+    if soup.title and soup.title.string:
+        found.append(soup.title.string.strip())
+    return "\n".join(value for value in found if value)
 
 
 def markdown_body_lines(reference: ReferenceContent) -> list[str]:
@@ -1182,13 +1214,15 @@ class ReferenceFetcher:
                 declined_on_policy = f"access_type:{location.access_type}"
                 continue
 
-            applied, error = self._apply_full_text_location(
+            applied, error, declined = self._apply_full_text_location(
                 content, abstract, location, provider_name
             )
             if error:
                 had_error = True
             if applied:
                 return content
+            if declined:
+                declined_on_policy = declined
 
         # No usable full text. ``full_text_attempted`` means "a clean run
         # concluded none is available", and ``_maybe_retry_full_text`` never runs
@@ -1245,9 +1279,24 @@ class ReferenceFetcher:
         private: bool = False,
     ) -> bool:
         """Materialize one located resource, update content, and persist it."""
+        return self.try_full_text_location(content, location, provider_name, private)[0]
+
+    def try_full_text_location(
+        self,
+        content: ReferenceContent,
+        location: FullTextLocation,
+        provider_name: str,
+        private: bool = False,
+    ) -> tuple[bool, Optional[str]]:
+        """Like :meth:`apply_full_text_location`, also saying why a file was declined.
+
+        Returns:
+            Whether the text was applied, and the ``full_text_declined`` reason
+            (such as ``identity_mismatch``) when the file was refused on policy
+        """
         private = private or location.access_type not in (None, "open")
         abstract = content.content
-        applied, _ = self._apply_full_text_location(
+        applied, _, declined = self._apply_full_text_location(
             content, abstract, location, provider_name, private=private
         )
         if applied:
@@ -1257,7 +1306,7 @@ class ReferenceFetcher:
                 # so whatever was served before, this copy is no longer stale.
                 self._remember(normalized_id, FetchOutcome(content=content))
             self._save_to_disk(content, private=private)
-        return applied
+        return applied, declined
 
     def iter_cached_references(self) -> Iterator[ReferenceContent]:
         """Yield modern Markdown cache entries in deterministic path order.
@@ -1283,17 +1332,43 @@ class ReferenceFetcher:
         location: FullTextLocation,
         provider_name: str,
         private: bool = False,
-    ) -> tuple[bool, bool]:
-        """Apply one location and return ``(applied, transient_error)``."""
-        text, fmt, pdf_bytes, error = self._materialize(location)
+    ) -> tuple[bool, bool, Optional[str]]:
+        """Apply one location and return ``(applied, transient_error, declined)``.
+
+        ``declined`` names a decision not to use a document that was found,
+        such as :data:`~linkml_reference_validator.etl.identity.IDENTITY_MISMATCH`.
+        """
+        text, fmt, pdf_bytes, error, evidence = self._download_full_text(location)
         if not text or len(text.strip()) < MIN_FULL_TEXT_CHARS:
-            return False, error
+            return False, error, None
 
         if (
             fmt == "html" and abstract
             and " ".join(text.split()) == " ".join(abstract.split())
         ):
-            return False, error
+            return False, error, None
+
+        # A file found through an index may be some other document (#193).
+        # Text a provider looked up by ID itself, and a file from the user's own
+        # library (which Zotero may serve over local HTTP), are not
+        # second-guessed. Checked on the downloaded text alone: the abstract
+        # above it would vouch for any body.
+        if (
+            self.config.check_full_text_identity
+            and location.text is None
+            and (location.url or "").startswith(("http://", "https://"))
+            and location.access_type != "user_library"
+        ):
+            problem = identity_problem(
+                text, doi=content.doi or build_identifiers(content).doi,
+                title=content.title, evidence=evidence,
+            )
+            if problem:
+                logger.warning(
+                    "Not using %s as full text for %s: %s",
+                    location.url, content.reference_id, problem,
+                )
+                return False, error, IDENTITY_MISMATCH
 
         content.content = f"{abstract}\n\n{text}" if abstract else text
         content.content_type = _FORMAT_TO_CONTENT_TYPE.get(fmt or "text", "full_text")
@@ -1327,12 +1402,26 @@ class ReferenceFetcher:
             content.local_pdf_path = self._save_pdf(
                 content.reference_id, pdf_bytes, private=private
             )
-        return True, error
+        return True, error, None
 
     def _materialize(
         self, location: FullTextLocation
     ) -> tuple[Optional[str], Optional[str], Optional[bytes], bool]:
         """Turn a FullTextLocation into ``(text, format, pdf_bytes_if_any, error)``.
+
+        See :meth:`_download_full_text`, which also returns what a web page
+        says about itself.
+        """
+        return self._download_full_text(location)[:4]
+
+    def _download_full_text(
+        self, location: FullTextLocation
+    ) -> tuple[Optional[str], Optional[str], Optional[bytes], bool, str]:
+        """Turn a FullTextLocation into ``(text, format, pdf_bytes, error, evidence)``.
+
+        ``evidence`` is what a downloaded web page says about itself (its
+        ``citation_doi``, ``citation_title`` and ``<title>``), for checking that
+        it is the cited work; empty otherwise.
 
         ``error`` is True only when a download or extraction *raised* — a transient
         condition worth retrying — not when the resource was merely absent or unusable.
@@ -1355,11 +1444,11 @@ class ReferenceFetcher:
                 if fetched and sniff_format(fetched) == "pdf":
                     pdf_bytes = fetched
             if location.format_hint == "html" and re.search(r"<[A-Za-z][^>]*>", location.text):
-                return HTMLExtractor().extract_full_text(location.text), "html", pdf_bytes, False
-            return location.text, location.format_hint or "text", pdf_bytes, False
+                return HTMLExtractor().extract_full_text(location.text), "html", pdf_bytes, False, ""
+            return location.text, location.format_hint or "text", pdf_bytes, False, ""
 
         if not location.url:
-            return None, None, None, False
+            return None, None, None, False, ""
 
         try:  # external system boundary
             if (
@@ -1376,21 +1465,21 @@ class ReferenceFetcher:
                 )
         except Exception as exc:
             logger.warning(f"Download failed for {location.url}: {exc}")
-            return None, None, None, True
+            return None, None, None, True, ""
 
         if data is None:
-            return None, None, None, False
+            return None, None, None, False, ""
 
         # Trust the actual bytes over the server content-type / provider hint: a
         # url_for_pdf that really returns an HTML landing page must not reach pypdf.
         fmt = sniff_format(data) or resolve_format(content_type, location.url, location.format_hint)
         if fmt is None:
-            return None, None, None, False
+            return None, None, None, False, ""
         if fmt in FIGURE_CONTENT_TYPES:
             # A figure, graphical abstract or logo, never the article: figures
             # are read only for a file: reference that names the figure itself.
             logger.info(f"Not using {location.url} as full text: it is a {fmt} figure")
-            return None, fmt, None, False
+            return None, fmt, None, False, ""
 
         extractor: Optional[Extractor]
         if fmt == "pdf":
@@ -1398,7 +1487,7 @@ class ReferenceFetcher:
         else:
             extractor = ExtractorRegistry.get(fmt)
         if extractor is None:
-            return None, fmt, None, False
+            return None, fmt, None, False, ""
 
         try:  # external system boundary: parsing arbitrary downloaded bytes
             if fmt == "html":
@@ -1413,10 +1502,11 @@ class ReferenceFetcher:
                 text = extractor.extract(data, content_type=content_type)
         except Exception as exc:
             logger.warning(f"Extraction failed for {location.url}: {exc}")
-            return None, fmt, None, True
+            return None, fmt, None, True, ""
 
         pdf_bytes = data if fmt == "pdf" else None
-        return text, fmt, pdf_bytes, False
+        evidence = _page_identity(data) if fmt == "html" else ""
+        return text, fmt, pdf_bytes, False, evidence
 
     def _save_pdf(
         self, reference_id: str, data: bytes, private: bool = False

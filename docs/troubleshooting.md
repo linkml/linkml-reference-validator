@@ -894,6 +894,49 @@ serves for machine retrieval — a stronger warrant than an
 index's summary of a third-party host. The same green deposit can therefore be
 declined from OpenAlex and admitted from PMC.
 
+**A downloaded file must be the cited paper.** An index sometimes points a work
+at the wrong file: conference slides for a journal article, an unrelated report
+for a lung paper (#193). So a file downloaded from a link, as from OpenAlex,
+Unpaywall, an `epmc_preprint` PDF or a custom provider, is checked before it is
+cached: the first 15,000 characters of its own text must print the work's DOI,
+or hold at least 80% of the informative words of its title close together. A
+paper on a similar topic uses most of the same words somewhere, so words
+scattered over the page do not count. A DOI counts only where it ends, not as
+the start of a longer DOI. A web page's `citation_doi`, `citation_title`,
+Dublin Core, PRISM and `og:title` tags and its `<title>` count too. The abstract already in the
+cache entry does not, since it would vouch for any file below it. A file that
+fails is not used: the entry keeps its abstract, and the next provider is tried.
+If none succeeds, the entry records `full_text_declined: identity_mismatch`.
+
+A file is declined only when the title has at least four informative words.
+A missing DOI alone never declines a file, because many real PDFs print none. A
+title wholly in square brackets is PubMed's English translation of a foreign
+title, so it is not used either. Text a provider looks up by ID (`pmc`, `bioc`,
+`epmc`, `bookshelf`) and files from your own Zotero library are not checked.
+Other private downloads, such as through an institutional proxy, are checked.
+`cache enrich` reports a refused file as `declined	identity_mismatch`.
+
+If the check declines a real paper, for example a scan with poor text or a PDF
+whose title comes out mangled, turn it off and force that one reference. Make a
+copy of the config you already use, so the cache directory and providers stay
+the same, and add one line to it (inside its `validation:` section, if it has
+one):
+
+```yaml
+check_full_text_identity: false
+```
+
+```bash
+linkml-reference-validator cache reference PMID:12345678 --force --config my-config-no-identity-check.yaml
+```
+
+Without `--force` the declined entry is not retried until the extractor version
+changes.
+
+Entries cached before this check keep their text until re-fetched with
+`cache reference --force`. An ordinary refresh does not replace them: it never
+swaps cached full text for an abstract, so a wrong body is kept until forced.
+
 **A declined reference is retried when the extractor version moves, not on every
 run.** Declining is a decision, not a finding, so it must not be recorded as
 `full_text_attempted` — that flag means a clean run concluded no full text

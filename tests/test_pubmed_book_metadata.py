@@ -173,10 +173,16 @@ def test_book_metadata_survives_reload_and_rewrite(ncbi, config):
     assert cached_frontmatter(config, NICE)["collection"] == NICE_COLLECTION
 
 
-def test_lookup_shows_the_book_metadata(ncbi, config):
+def test_lookup_shows_the_book_metadata(ncbi, config, tmp_path):
+    # No full-text chain, as in the config fixture: PMC would ask for links.
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("validation:\n  full_text_providers: []\n  rate_limit_delay: 0\n")
     result = CliRunner().invoke(
         app,
-        ["lookup", f"PMID:{NICE}", "--cache-dir", str(config.cache_dir), "--format", "text"],
+        [
+            "lookup", f"PMID:{NICE}", "--cache-dir", str(config.cache_dir),
+            "--config", str(config_file), "--format", "text",
+        ],
     )
     assert result.exit_code == 0, result.output
     assert "Publisher: National Institute for Health and Care Excellence (NICE), London" in result.output

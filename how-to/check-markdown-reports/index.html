@@ -1873,6 +1873,12 @@ you can see what runs.</p>
 <li>Python 3, for the small helper script in step 5</li>
 <li>A project folder, ideally a git repository, that you run every command from</li>
 </ul>
+<p>The example project in this guide is also in the LRV repository, in
+<a href="https://github.com/linkml/linkml-reference-validator/tree/main/examples/project-reports"><code>examples/project-reports</code></a>.
+It has the sources, the draft and finished reports, and the scripts from steps
+5 and 6. You can copy the scripts from there instead of from this page. LRV's
+test suite checks that those files match this page, and that running them
+gives the output shown here.</p>
 <h2 id="1-put-your-sources-in-one-folder">1. Put your sources in one folder</h2>
 <p>Keep everything a report may cite under <code>sources/</code>, and the reports themselves
 under <code>reports/</code>:</p>
@@ -2298,7 +2304,8 @@ to 8.</p>
 <p><strong>Check for edits made after stripping.</strong> Once the copy is pasted into a Google
 Doc or an email, people keep editing it, and nothing checks those edits. Just
 before it goes out, download the final text as markdown and compare it with a
-fresh copy from the checked report:</p>
+fresh copy from the checked report. Here the download is
+<code>~/Downloads/2026-11-monthly.md</code>; use wherever yours went:</p>
 <pre><code class="language-bash">python3 scripts/report_claims.py strip reports/2026-11-monthly.md | diff - ~/Downloads/2026-11-monthly.md
 </code></pre>
 <p>No output means the text is the same. Google Docs may change the markdown

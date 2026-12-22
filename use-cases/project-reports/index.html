@@ -1389,6 +1389,9 @@ today, with limits:</p>
 <li>A private repo needs <code>headers: {Authorization: "Bearer ${GITHUB_TOKEN}"}</code>.</li>
 <li>Unlike <code>file:</code> content, the issue body is written to <code>cache_dir</code>. Don't commit
   that cache for a private repo.</li>
+<li>Changing <code>fields</code> doesn't refresh issues already in the cache: they keep the
+  text they were cached with. Re-fetch each one you cite with
+  <code>linkml-reference-validator cache reference GHISSUE:acme/disease-db/issues/234 --force</code>.</li>
 <li>The check is not reproducible: next month the issue may say something else.</li>
 </ul>
 <p>For v1, use snapshots.</p>
@@ -1539,13 +1542,17 @@ skipped without a warning:</p>
 <p>Two of those three excerpts are false. So the regex check needs a companion
 that looks for anything resembling a marker and compares it with what the regex
 found.</p>
-<p><strong>Proposed:</strong> <code>report_claims.py</code>, a small script that lints markers, strips
+<p>The companion is <code>report_claims.py</code>, a small script that lints markers, strips
 them and builds a review table, using the same regex as the LRV command. Its
 <code>lint</code> mode also fails on a bullet with no marker, <code>[assessment]</code> or
 <code>[unsourced: ...]</code>, and on a report with no well-formed markers at all. The script, and
 <code>check-report.sh</code>, which runs the lint and the LRV check together, are listed
 in full in
-<a href="../../how-to/check-markdown-reports/#5-catch-markers-the-check-skips">Checking a Markdown Report Against Local Sources</a>.</p>
+<a href="../../how-to/check-markdown-reports/#5-catch-markers-the-check-skips">Checking a Markdown Report Against Local Sources</a>.
+They're examples to copy into your project, not part of LRV itself. Ready-made
+copies, with the hook script below and the how-to's example files, are in
+<a href="https://github.com/linkml/linkml-reference-validator/tree/main/examples/project-reports"><code>examples/project-reports</code></a>,
+where LRV's tests run them.</p>
 <p>On the 8-marker test file, where the three markers above are lines 6 to 8:</p>
 <pre><code class="language-bash">python3 scripts/report_claims.py lint reports/brittle.md
 </code></pre>

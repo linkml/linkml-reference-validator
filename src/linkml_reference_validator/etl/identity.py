@@ -41,19 +41,25 @@ _STOPWORDS = frozenset(
 )
 
 
-def _words(text: str) -> list[str]:
+def _words(text: str, join_hyphens: bool = True) -> list[str]:
     """Normalized words of ``text``, joining words a PDF hyphenated across lines.
+
+    A hyphen at a line end may also belong to a compound (``CCL2-`` then
+    ``dependent``), so callers try the text both ways.
 
     Examples:
         >>> _words("Solid tu-\\nmors with RET, p<0.05 & α-catenin.")
         ['solid', 'tumors', 'with', 'ret', 'p', 'lt', '0.05', 'alpha', 'catenin']
+        >>> _words("CCL2-\\ndependent", join_hyphens=False)
+        ['ccl2', 'dependent']
     """
     # Imported here: the validator module imports the fetcher, which imports this.
     from linkml_reference_validator.validation.supporting_text_validator import (
         SupportingTextValidator,
     )
 
-    text = re.sub(r"(\w)-[ \t]*\n\s*(\w)", r"\1\2", text)
+    if join_hyphens:
+        text = re.sub(r"(\w)-[ \t]*\n\s*(\w)", r"\1\2", text)
     return SupportingTextValidator.normalize_text(text).split()
 
 
@@ -80,6 +86,9 @@ def _plain_title(title: str) -> str:
 def _is_translated(title: str) -> bool:
     """Whether a title is PubMed's bracketed English translation of a foreign one.
 
+    A title that merely starts and ends with brackets, such as ``[18F]FDG ...
+    [corrected]``, counts too. That only skips the check, never declines a file.
+
     Examples:
         >>> _is_translated("[Treatment of hepatitis C in Germany].")
         True
@@ -88,6 +97,24 @@ def _is_translated(title: str) -> bool:
     """
     stripped = title.strip()
     return stripped.startswith("[") and stripped.rstrip(".").endswith("]")
+
+
+def _doi_in(bare_doi: str, text: str) -> bool:
+    """Whether ``text`` prints the DOI, allowing line breaks inside it.
+
+    The DOI must end there: it may not be the start of a longer DOI. A full
+    stop ending a sentence is fine.
+
+    Examples:
+        >>> _doi_in("10.1/ab-1", "See doi:10.1/AB-\\n1. Received")
+        True
+        >>> _doi_in("10.1/ab-1", "See doi:10.1/ab-12")
+        False
+        >>> _doi_in("10.1/ab-1", "See doi:10.1/ab-1.x")
+        False
+    """
+    pattern = r"\s*".join(map(re.escape, bare_doi)) + r"(?![\w/-]|\.\w)"
+    return re.search(pattern, text, re.IGNORECASE) is not None
 
 
 def _title_in(title_words: list[str], text_words: list[str], window: int) -> bool:
@@ -161,7 +188,7 @@ def identity_problem(
     head = f"{evidence}\n{body[:HEAD_CHARS]}"
 
     bare_doi = normalize_doi(doi)
-    if bare_doi and bare_doi in re.sub(r"\s+", "", head.lower()):
+    if bare_doi and _doi_in(bare_doi, head):
         return None
 
     if not title or _is_translated(title):
@@ -171,6 +198,9 @@ def identity_problem(
     if len(set(title_words)) < MIN_TITLE_WORDS:
         return None
     window = 2 * len(all_title_words) + TITLE_WINDOW_SLACK
-    if _title_in(title_words, _words(head), window):
+    if any(
+        _title_in(title_words, _words(head, join_hyphens=join), window)
+        for join in (True, False)
+    ):
         return None
     return "neither the DOI nor the title appears near the start of the document"

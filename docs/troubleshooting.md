@@ -901,8 +901,9 @@ Unpaywall, an `epmc_preprint` PDF or a custom provider, is checked before it is
 cached: the first 15,000 characters of its own text must print the work's DOI,
 or hold at least 80% of the informative words of its title close together. A
 paper on a similar topic uses most of the same words somewhere, so words
-scattered over the page do not count. A web page's
-`citation_doi` and `citation_title` tags count too. The abstract already in the
+scattered over the page do not count. A DOI counts only where it ends, not as
+the start of a longer DOI. A web page's `citation_doi`, `citation_title`,
+Dublin Core, PRISM and `og:title` tags and its `<title>` count too. The abstract already in the
 cache entry does not, since it would vouch for any file below it. A file that
 fails is not used: the entry keeps its abstract, and the next provider is tried.
 If none succeeds, the entry records `full_text_declined: identity_mismatch`.
@@ -912,6 +913,23 @@ A missing DOI alone never declines a file, because many real PDFs print none. A
 title wholly in square brackets is PubMed's English translation of a foreign
 title, so it is not used either. Text a provider looks up by ID (`pmc`, `bioc`,
 `epmc`, `bookshelf`) and files from your own Zotero library are not checked.
+Other private downloads, such as through an institutional proxy, are checked.
+`cache enrich` reports a refused file as `declined	identity_mismatch`.
+
+If the check declines a real paper, for example a scan with poor text or a PDF
+whose title comes out mangled, turn it off for that fetch and force it:
+
+```yaml
+# no-identity-check.yaml
+check_full_text_identity: false
+```
+
+```bash
+linkml-reference-validator cache reference PMID:12345678 --force --config no-identity-check.yaml
+```
+
+Without `--force` the declined entry is not retried until the extractor version
+changes.
 
 Entries cached before this check keep their text until re-fetched with
 `cache reference --force`. An ordinary refresh does not replace them: it never

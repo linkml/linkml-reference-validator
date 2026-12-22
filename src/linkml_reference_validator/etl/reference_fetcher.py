@@ -1279,9 +1279,24 @@ class ReferenceFetcher:
         private: bool = False,
     ) -> bool:
         """Materialize one located resource, update content, and persist it."""
+        return self.try_full_text_location(content, location, provider_name, private)[0]
+
+    def try_full_text_location(
+        self,
+        content: ReferenceContent,
+        location: FullTextLocation,
+        provider_name: str,
+        private: bool = False,
+    ) -> tuple[bool, Optional[str]]:
+        """Like :meth:`apply_full_text_location`, also saying why a file was declined.
+
+        Returns:
+            Whether the text was applied, and the ``full_text_declined`` reason
+            (such as ``identity_mismatch``) when the file was refused on policy
+        """
         private = private or location.access_type not in (None, "open")
         abstract = content.content
-        applied, _, _ = self._apply_full_text_location(
+        applied, _, declined = self._apply_full_text_location(
             content, abstract, location, provider_name, private=private
         )
         if applied:
@@ -1291,7 +1306,7 @@ class ReferenceFetcher:
                 # so whatever was served before, this copy is no longer stale.
                 self._remember(normalized_id, FetchOutcome(content=content))
             self._save_to_disk(content, private=private)
-        return applied
+        return applied, declined
 
     def iter_cached_references(self) -> Iterator[ReferenceContent]:
         """Yield modern Markdown cache entries in deterministic path order.
@@ -1339,10 +1354,10 @@ class ReferenceFetcher:
         # second-guessed. Checked on the downloaded text alone: the abstract
         # above it would vouch for any body.
         if (
-            location.text is None
+            self.config.check_full_text_identity
+            and location.text is None
             and (location.url or "").startswith(("http://", "https://"))
             and location.access_type != "user_library"
-            and (location.provider or provider_name) != "zotero"
         ):
             problem = identity_problem(
                 text, doi=content.doi or build_identifiers(content).doi,

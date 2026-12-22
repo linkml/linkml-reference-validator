@@ -1583,6 +1583,11 @@ All other known fields are optional and may be null:</p>
 <ul>
 <li>Bibliography: <code>title</code>, <code>authors</code>, <code>journal</code>, <code>year</code>, <code>doi</code>, <code>keywords</code>, and
   <code>publication_types</code>.</li>
+<li>Book metadata, for a PubMed book or book chapter: <code>publisher</code>,
+  <code>publisher_location</code>, and <code>collection</code> (the series, such as
+  "National Institute for Health and Care Excellence: Guidelines").
+  Entries cached before these keys existed gain them only when fetched again,
+  for example with <code>cache reference --force</code>.</li>
 <li>Extraction stamps: <code>extractor_version</code>, <code>html_full_text_version</code>,
   <code>xml_extraction_version</code>, <code>url_source_version</code>, <code>svg_extraction_version</code>, and
   <code>absent_content_version</code>.</li>
@@ -1703,7 +1708,9 @@ when applicable. Field locations use dotted paths, for example <code>authors.0</
 </table>
 <p>Apply local requirements after <code>result.is_valid</code>, using <code>result.frontmatter</code>.
 Requiring authors or a journal for particular reference sources, for example,
-is a consumer policy rather than a format rule. The ordinary fetcher's reader
+is a consumer policy rather than a format rule. A whole book such as an agency
+guideline often has neither; <code>publisher</code>, <code>collection</code> and <code>publication_types</code>
+(for example <code>Practice Guideline</code>) tell it apart. The ordinary fetcher's reader
 remains lenient for recovering old cache data; the checker reports malformed
 known fields instead of silently recovering them. In particular, the reader
 accepts text before the opening frontmatter delimiter; the checker requires the

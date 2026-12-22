@@ -894,6 +894,26 @@ serves for machine retrieval — a stronger warrant than an
 index's summary of a third-party host. The same green deposit can therefore be
 declined from OpenAlex and admitted from PMC.
 
+**A downloaded file must be the cited paper.** An index sometimes points a work
+at the wrong file: conference slides for a journal article, an unrelated report
+for a lung paper (#193). So a file downloaded from a link, as from OpenAlex,
+Unpaywall, an `epmc_preprint` PDF or a custom provider, is checked before it is
+cached: the first 15,000 characters of its own text must print the work's DOI,
+or hold at least 80% of the informative words of its title. A web page's
+`citation_doi` and `citation_title` tags count too. The abstract already in the
+cache entry does not, since it would vouch for any file below it. A file that
+fails is not used: the entry keeps its abstract, and the next provider is tried.
+If none succeeds, the entry records `full_text_declined: identity_mismatch`.
+
+A file is declined only when the title has at least four informative words.
+A missing DOI alone never declines a file, because many real PDFs print none. A
+title in square brackets is PubMed's English translation of a foreign title,
+so it is not used either. Text a provider looks up by ID (`pmc`, `bioc`,
+`epmc`, `bookshelf`) and files from your own Zotero library are not checked.
+
+Entries cached before this check are not re-checked until they are fetched
+again, for example with `cache reference --force`.
+
 **A declined reference is retried when the extractor version moves, not on every
 run.** Declining is a decision, not a finding, so it must not be recorded as
 `full_text_attempted` — that flag means a clean run concluded no full text

@@ -1335,9 +1335,15 @@ class ReferenceFetcher:
 
         # A file found through an index may be some other document (#193).
         # Text a provider looked up by ID itself, and a file from the user's own
-        # library, are not second-guessed. Checked on the downloaded text
-        # alone: the abstract above it would vouch for any body.
-        if location.text is None and (location.url or "").startswith(("http://", "https://")):
+        # library (which Zotero may serve over local HTTP), are not
+        # second-guessed. Checked on the downloaded text alone: the abstract
+        # above it would vouch for any body.
+        if (
+            location.text is None
+            and (location.url or "").startswith(("http://", "https://"))
+            and location.access_type != "user_library"
+            and (location.provider or provider_name) != "zotero"
+        ):
             problem = identity_problem(
                 text, doi=content.doi or build_identifiers(content).doi,
                 title=content.title, evidence=evidence,

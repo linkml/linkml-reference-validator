@@ -12,6 +12,7 @@ reference list near its end.
 
 import html
 import re
+from collections import Counter
 from typing import Optional
 
 from linkml_reference_validator.etl.identifiers import normalize_doi
@@ -23,8 +24,12 @@ IDENTITY_MISMATCH = "identity_mismatch"
 #: title page, a running header and a publisher's cover sheet fit well inside.
 HEAD_CHARS = 15_000
 
-#: Share of a title's informative words that must appear near the start.
+#: Share of a title's informative words that must appear near the start, close
+#: together: within a stretch of the text twice the title's length plus
+#: :data:`TITLE_WINDOW_SLACK` words. A paper on a similar topic uses most of the
+#: same words somewhere; only the paper itself has them side by side.
 TITLE_WORD_SHARE = 0.8
+TITLE_WINDOW_SLACK = 10
 
 #: A title with fewer informative words than this could match many papers, so
 #: it is not used to decline a document.
@@ -40,15 +45,14 @@ def _words(text: str) -> list[str]:
     """Normalized words of ``text``, joining words a PDF hyphenated across lines.
 
     Examples:
-        >>> _words("Solid tu-\\nmors with <i>RET</i> &amp; α-catenin.")
-        ['solid', 'tumors', 'with', 'ret', 'alpha', 'catenin']
+        >>> _words("Solid tu-\\nmors with RET, p<0.05 & α-catenin.")
+        ['solid', 'tumors', 'with', 'ret', 'p', 'lt', '0.05', 'alpha', 'catenin']
     """
     # Imported here: the validator module imports the fetcher, which imports this.
     from linkml_reference_validator.validation.supporting_text_validator import (
         SupportingTextValidator,
     )
 
-    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
     text = re.sub(r"(\w)-[ \t]*\n\s*(\w)", r"\1\2", text)
     return SupportingTextValidator.normalize_text(text).split()
 
@@ -63,6 +67,58 @@ def _informative(words: list[str]) -> list[str]:
     return [word for word in words if len(word) > 2 and word not in _STOPWORDS]
 
 
+def _plain_title(title: str) -> str:
+    """A title without the markup and entities Crossref and PubMed put in it.
+
+    Examples:
+        >>> _plain_title("Loss of <i>PTEN</i> &amp; AKT")
+        'Loss of  PTEN  & AKT'
+    """
+    return html.unescape(re.sub(r"<[^>\n]+>", " ", title))
+
+
+def _is_translated(title: str) -> bool:
+    """Whether a title is PubMed's bracketed English translation of a foreign one.
+
+    Examples:
+        >>> _is_translated("[Treatment of hepatitis C in Germany].")
+        True
+        >>> _is_translated("[18F]FDG uptake in pancreatic cancer")
+        False
+    """
+    stripped = title.strip()
+    return stripped.startswith("[") and stripped.rstrip(".").endswith("]")
+
+
+def _title_in(title_words: list[str], text_words: list[str], window: int) -> bool:
+    """Whether most of ``title_words`` occur together within ``window`` words of the text.
+
+    Examples:
+        >>> title = ["sharing", "research", "data", "citation", "rate"]
+        >>> _title_in(title, "we found sharing research data raised citation rate".split(), 20)
+        True
+        >>> scattered = ("sharing " + "x " * 40 + "research data " + "y " * 40
+        ...              + "citation rate").split()
+        >>> _title_in(title, scattered, 20)
+        False
+    """
+    wanted = set(title_words)
+    needed = TITLE_WORD_SHARE * len(wanted)
+    seen: Counter[str] = Counter()
+    for index, word in enumerate(text_words):
+        if word in wanted:
+            seen[word] += 1
+        if index >= window:
+            old = text_words[index - window]
+            if old in wanted:
+                seen[old] -= 1
+                if not seen[old]:
+                    del seen[old]
+        if len(seen) >= needed:
+            return True
+    return False
+
+
 def identity_problem(
     body: str,
     doi: Optional[str] = None,
@@ -73,7 +129,7 @@ def identity_problem(
 
     The document passes if its start prints the DOI (whitespace removed, since
     PDF text breaks lines inside it), or holds most of the title's informative
-    words. It is declined only when the title is long enough to tell papers
+    words close together. It is declined only when the title is long enough to tell papers
     apart and neither is found: many real PDFs print no DOI, so a missing DOI
     alone proves nothing. A title in square brackets is PubMed's translation of
     a non-English title, which the document would not contain, so it is not
@@ -108,13 +164,13 @@ def identity_problem(
     if bare_doi and bare_doi in re.sub(r"\s+", "", head.lower()):
         return None
 
-    if not title or title.strip().startswith("["):
+    if not title or _is_translated(title):
         return None
-    title_words = _informative(_words(title))
-    if len(title_words) < MIN_TITLE_WORDS:
+    all_title_words = _words(_plain_title(title))
+    title_words = _informative(all_title_words)
+    if len(set(title_words)) < MIN_TITLE_WORDS:
         return None
-    head_words = set(_words(head))
-    found = sum(word in head_words for word in title_words)
-    if found >= TITLE_WORD_SHARE * len(title_words):
+    window = 2 * len(all_title_words) + TITLE_WINDOW_SLACK
+    if _title_in(title_words, _words(head), window):
         return None
     return "neither the DOI nor the title appears near the start of the document"

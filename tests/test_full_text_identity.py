@@ -102,6 +102,18 @@ def test_without_a_usable_title_nothing_is_declined(title):
     assert identity_problem(SLIDES, doi=RET_DOI, title=title) is None
 
 
+def test_comparison_signs_in_the_text_do_not_hide_the_title():
+    """A ``p<0.05`` is not the start of a tag, so nothing after it is lost."""
+    body = f"Results (p<0.05) were robust. {RET_TITLE}. In n>3 cohorts\n" + SLIDES
+    assert identity_problem(body, doi=None, title=RET_TITLE) is None
+
+
+def test_a_title_that_only_starts_with_brackets_is_still_used():
+    """``[18F]FDG ...`` is a tracer name, not a translated title."""
+    title = "[18F]FDG uptake predicts survival in resected pancreatic adenocarcinoma"
+    assert identity_problem(SLIDES, doi=None, title=title) is not None
+
+
 def test_title_markup_and_entities_are_ignored():
     title = "Loss of <i>PTEN</i> &amp; activation of AKT in human breast tumours"
     body = "Loss of PTEN & activation of AKT in human breast tumours\n" + SLIDES
@@ -193,6 +205,83 @@ def test_the_chain_records_the_mismatch_and_keeps_the_abstract(tmp_path, html_se
     assert result.content_type == "abstract_only"
     assert result.full_text_declined == IDENTITY_MISMATCH
     assert not result.full_text_attempted
+
+
+def test_the_chain_moves_on_to_the_right_file(tmp_path, html_server):
+    """A wrong file from one provider does not stop the next from succeeding."""
+    import json
+
+    page = (FIXTURES / "plos-0000308.html").read_text()
+    other = page.replace(PLOS_TITLE, "Glacial retreat in the Patagonian icefields") \
+        .replace(PLOS_DOI, "10.9999/glacier.2007.1")
+    assert PLOS_DOI not in other and PLOS_TITLE not in other
+    (tmp_path / "other.html").write_text(other)
+    for name, target in [("wrong", "other.html"), ("right", "plos-0000308.html")]:
+        (tmp_path / f"{name}.json").write_text(json.dumps({"url": f"{html_server}/{target}"}))
+    providers = tmp_path / "providers.yaml"
+    providers.write_text(
+        "full_text_providers:\n"
+        + "".join(
+            f"  {name}_index:\n    url_template: {html_server}/{name}.json\n"
+            "    location_field: $.url\n"
+            for name in ["wrong", "right"]
+        )
+    )
+    fetcher = make_fetcher(
+        tmp_path,
+        full_text_providers=["wrong_index", "right_index"],
+        full_text_providers_file=providers,
+    )
+    ref = ReferenceContent(
+        reference_id=f"DOI:{PLOS_DOI}", title=PLOS_TITLE, doi=PLOS_DOI,
+        content="Abstract.", content_type="abstract_only",
+    )
+    result = fetcher._enrich_with_full_text(ref)
+
+    assert result.full_text_provider == "right_index"
+    assert result.full_text_declined is None
+    assert result.full_text_attempted
+
+
+def test_a_forced_refetch_replaces_a_wrong_cached_body(tmp_path, html_server):
+    """The remedy the docs give for an entry cached before this check."""
+    import json
+
+    (tmp_path / "wrong.json").write_text(json.dumps({"url": f"{html_server}/plos-0000308.html"}))
+    providers = tmp_path / "providers.yaml"
+    providers.write_text(
+        "full_text_providers:\n"
+        f"  wrong_index:\n    url_template: {html_server}/wrong.json\n    location_field: $.url\n"
+    )
+    fetcher = make_fetcher(
+        tmp_path, full_text_providers=["wrong_index"], full_text_providers_file=providers
+    )
+    wrong = ret_reference()
+    wrong.content = "RET fusions occur in 1-2% of NSCLC.\n\n" + SLIDES
+    wrong.content_type = "full_text_pdf"
+    wrong.full_text_provider = "openalex"
+    fetcher._save_to_disk(wrong)
+    cache_file = next((tmp_path / "cache").glob("*.md"))
+    assert "Training researchers with Sakai" in cache_file.read_text()
+
+    # Re-fetched from its source, then put through the provider chain again.
+    fresh = fetcher._enrich_with_full_text(ret_reference())
+    fetcher._preserve_cached_full_text(f"DOI:{RET_DOI}", fresh, force_refresh=True)
+    fetcher._save_to_disk(fresh)
+
+    text = cache_file.read_text()
+    assert "Training researchers with Sakai" not in text
+    assert "full_text_declined: identity_mismatch" in text
+    assert "content_type: abstract_only" in text
+
+
+def test_a_users_own_zotero_file_is_not_second_guessed(tmp_path, html_server):
+    """Zotero without a data directory serves attachments over local HTTP."""
+    ref = ret_reference()
+    location = FullTextLocation(
+        url=f"{html_server}/plos-0000308.html", provider="zotero", access_type="user_library"
+    )
+    assert make_fetcher(tmp_path).apply_full_text_location(ref, location, "zotero", private=True)
 
 
 def test_text_from_an_archive_is_not_second_guessed(tmp_path):

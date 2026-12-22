@@ -68,6 +68,9 @@ class CacheFrontmatter(BaseModel):
     doi: str | None = None
     keywords: list[str] | None = None
     publication_types: list[str] | None = None
+    publisher: str | None = None
+    publisher_location: str | None = None
+    collection: str | None = None
     content_type: str = Field(min_length=1, pattern=r"\S")
     is_preprint: bool | None = None
     peer_review_status: str | None = None

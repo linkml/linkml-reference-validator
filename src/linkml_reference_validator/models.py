@@ -1396,6 +1396,12 @@ class ReferenceContent:
     # e.g. ["Journal Article", "Case Reports", "Clinical Trial"]. These classify the
     # source so downstream KBs can reason about evidence type. None when unknown.
     publication_types: Optional[list[str]] = None
+    # For a book or book chapter (PubMed's BookDocument/Book): who published it,
+    # where, and the series it belongs to. A NICE guideline has no authors or
+    # journal, so these are what show it is a book (#183).
+    publisher: Optional[str] = None
+    publisher_location: Optional[str] = None
+    collection: Optional[str] = None
     supplementary_files: Optional[list[SupplementaryFile]] = None
     metadata: dict = field(default_factory=dict)
     full_text_provider: Optional[str] = None

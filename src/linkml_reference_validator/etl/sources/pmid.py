@@ -213,6 +213,10 @@ class PMIDSource(ReferenceSource):
             self._parse_publication_types(article_xml) if article_xml else None
         )
 
+        # A book (a NICE guideline, a GeneReviews chapter) often has no
+        # authors or journal; its publisher and collection say what it is (#183).
+        book = self._parse_book_metadata(article_xml) if article_xml else {}
+
         content: Optional[str] = abstract
         content_type = "abstract_only" if abstract else "unavailable"
 
@@ -243,6 +247,9 @@ class PMIDSource(ReferenceSource):
             doi=doi,
             keywords=keywords,
             publication_types=publication_types,
+            publisher=book.get("publisher"),
+            publisher_location=book.get("publisher_location"),
+            collection=book.get("collection"),
             metadata=metadata,
         )
 
@@ -530,6 +537,50 @@ class PMIDSource(ReferenceSource):
         return None
 
     @staticmethod
+    def _parse_book_metadata(soup: BeautifulSoup) -> dict[str, str]:
+        """Return the publisher, its location and the collection of a PubMed book.
+
+        Read from ``BookDocument/Book``, so a chapter gets those of its book.
+        Keys whose element is missing or empty are left out.
+
+        Args:
+            soup: Parsed PubMed article XML
+
+        Returns:
+            Some of ``publisher``, ``publisher_location`` and ``collection``;
+            empty for a journal article
+
+        Examples:
+            >>> xml = '''<PubmedBookArticle><BookDocument><Book>
+            ...   <Publisher><PublisherName>National Institute for Health and
+            ...     Care Excellence (NICE)</PublisherName>
+            ...     <PublisherLocation>London</PublisherLocation></Publisher>
+            ...   <CollectionTitle book="nicecollect">National Institute for Health
+            ...     and Care Excellence: Guidelines</CollectionTitle>
+            ... </Book></BookDocument></PubmedBookArticle>'''
+            >>> PMIDSource._parse_book_metadata(BeautifulSoup(xml, "xml"))["collection"]
+            'National Institute for Health and Care Excellence: Guidelines'
+            >>> PMIDSource._parse_book_metadata(BeautifulSoup("<PubmedArticle/>", "xml"))
+            {}
+        """
+        document = soup.find("BookDocument")
+        book = document.find("Book", recursive=False) if document else None
+        if book is None:
+            return {}
+        fields = {
+            "publisher": "PublisherName",
+            "publisher_location": "PublisherLocation",
+            "collection": "CollectionTitle",
+        }
+        found = {}
+        for key, tag in fields.items():
+            element = book.find(tag)
+            text = " ".join(element.get_text().split()) if element else ""
+            if text:
+                found[key] = text
+        return found
+
+    @staticmethod
     def _parse_bookshelf_chapter(soup: BeautifulSoup) -> Optional[tuple[str, str]]:
         """Return ``(NBK accession, "<book>/<part>")`` for a Bookshelf chapter.
 
@@ -629,15 +680,21 @@ class PMIDSource(ReferenceSource):
             ... </PublicationTypeList>'''
             >>> PMIDSource()._parse_publication_types(BeautifulSoup(xml, "xml"))
             ['Journal Article', 'Case Reports']
+            >>> xml = '''<BookDocument>
+            ...   <PublicationType UI="D017065">Practice Guideline</PublicationType>
+            ... </BookDocument>'''
+            >>> PMIDSource()._parse_publication_types(BeautifulSoup(xml, "xml"))
+            ['Practice Guideline']
         """
-        type_list = soup.find("PublicationTypeList")
+        # A book's types sit straight under BookDocument, with no list.
+        type_list = soup.find("PublicationTypeList") or soup.find("BookDocument")
 
         if not type_list:
             return None
 
         types = [
             text
-            for pt in type_list.find_all("PublicationType")
+            for pt in type_list.find_all("PublicationType", recursive=False)
             if (text := pt.get_text().strip())
         ]
 

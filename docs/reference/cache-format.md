@@ -46,6 +46,9 @@ All other known fields are optional and may be null:
 
 - Bibliography: `title`, `authors`, `journal`, `year`, `doi`, `keywords`, and
   `publication_types`.
+- Book metadata, for a PubMed book or book chapter: `publisher`,
+  `publisher_location`, and `collection` (the series, such as
+  "National Institute for Health and Care Excellence: Guidelines").
 - Extraction stamps: `extractor_version`, `html_full_text_version`,
   `xml_extraction_version`, `url_source_version`, `svg_extraction_version`, and
   `absent_content_version`.
@@ -155,7 +158,9 @@ when applicable. Field locations use dotted paths, for example `authors.0` or
 
 Apply local requirements after `result.is_valid`, using `result.frontmatter`.
 Requiring authors or a journal for particular reference sources, for example,
-is a consumer policy rather than a format rule. The ordinary fetcher's reader
+is a consumer policy rather than a format rule. A whole book such as an agency
+guideline often has neither; `publisher`, `collection` and `publication_types`
+(for example `Practice Guideline`) tell it apart. The ordinary fetcher's reader
 remains lenient for recovering old cache data; the checker reports malformed
 known fields instead of silently recovering them. In particular, the reader
 accepts text before the opening frontmatter delimiter; the checker requires the

@@ -160,7 +160,7 @@ The supporting text was not found. This could mean:
 
 The validator supports editorial conventions:
 - `[...]` - Editorial insertions (ignored during matching)
-- `...` - Omitted text (matches any text)
+- `...` - Omitted text (the parts around it must occur in the order written)
 
 Example:
 ```

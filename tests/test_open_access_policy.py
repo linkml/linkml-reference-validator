@@ -387,7 +387,9 @@ def test_a_public_url_is_recorded_even_when_the_licence_is_not_open(
     )
 
     with patch.object(
-        fetcher, "_materialize", return_value=("body text " * 200, "pdf", None, False)
+        fetcher,
+        "_download_full_text",
+        return_value=("body text " * 200, "pdf", None, False, ""),
     ):
         fetcher._apply_full_text_location(content, "Abstract.", location, "openalex")
 

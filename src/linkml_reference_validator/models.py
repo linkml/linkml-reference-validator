@@ -12,6 +12,37 @@ from jsonpath_ng.exceptions import JsonPathParserError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+#: A reference prefix: a letter or underscore, then letters, digits, ``_``,
+#: ``.`` or ``-``, not ending in ``.`` or ``-`` (``PMID``, ``FDA_510K``,
+#: ``iso.3166``, but not ``e.g.``). Everything that splits
+#: a reference id, matches one to a source, or names a source uses this, so a
+#: source can't be configured under a prefix its references never split on.
+REFERENCE_PREFIX_PATTERN = r"[A-Za-z_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
+
+#: A prefix that may also be followed by whitespace (``PMID 123``). One with a
+#: digit, dot or hyphen needs a colon, so ``Table2 shows`` stays free text.
+SPACE_SEPARATED_PREFIX_PATTERN = r"[A-Za-z_]+"
+
+
+def reference_prefix_problem(prefix: object) -> Optional[str]:
+    """Say why ``prefix`` can't name a reference source, or None when it can.
+
+    Examples:
+        >>> reference_prefix_problem("FDA_510K") is None
+        True
+        >>> reference_prefix_problem("iso.3166") is None
+        True
+        >>> reference_prefix_problem("510K")
+        "prefix must start with a letter or underscore, contain only letters, digits, '_', '.' and '-', and not end in '.' or '-'"
+    """
+    if isinstance(prefix, str) and re.fullmatch(REFERENCE_PREFIX_PATTERN, prefix):
+        return None
+    return (
+        "prefix must start with a letter or underscore, contain only "
+        "letters, digits, '_', '.' and '-', and not end in '.' or '-'"
+    )
+
+
 class ValidationSeverity(str, Enum):
     """Severity levels for validation results."""
 
@@ -34,7 +65,7 @@ class RepairActionType(str, Enum):
     ELLIPSIS_INSERTION = "ELLIPSIS_INSERTION"  # Insert ... between non-contiguous parts
     FUZZY_CORRECTION = "FUZZY_CORRECTION"  # Replace with closest matching text
     REMOVAL = "REMOVAL"  # Flag for removal (fabricated/not found)
-    UNVERIFIABLE = "UNVERIFIABLE"  # No abstract available
+    UNVERIFIABLE = "UNVERIFIABLE"  # No abstract, or parts present but misplaced
     # Quotes nothing, or too little to verify; no comparison was possible
     INSUFFICIENT_EXCERPT = "INSUFFICIENT_EXCERPT"
 
@@ -290,7 +321,7 @@ class RepairReport:
 
     @property
     def unverifiable_count(self) -> int:
-        """Number of items that cannot be verified (no abstract)."""
+        """Number of items that cannot be verified (no abstract, or misplaced parts)."""
         return self._count_results_with(RepairActionType.UNVERIFIABLE)
 
     @property
@@ -510,6 +541,10 @@ class ReferenceValidationConfig(BaseModel):
         0
         >>> ReferenceValidationConfig(max_excerpt_length=400).max_excerpt_length
         400
+        >>> ReferenceValidationConfig().ordered_excerpt_parts
+        True
+        >>> ReferenceValidationConfig().max_excerpt_gap
+        0
     """
 
     cache_dir: Path = Field(
@@ -656,6 +691,25 @@ class ReferenceValidationConfig(BaseModel):
             "Set to 0 to disable the check."
         ),
     )
+    ordered_excerpt_parts: bool = Field(
+        default=True,
+        description=(
+            "Require the parts of a quote joined with '...' to occur in the "
+            "reference in the order written, without overlapping. Set to false "
+            "to accept them in any order, which lets a quote join unrelated or "
+            "reversed statements. Labels of a figure are never ordered."
+        ),
+    )
+    max_excerpt_gap: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Maximum number of non-whitespace characters, after normalization, "
+            "that '...' may leave out between two neighbouring parts of a quote. "
+            "Requires ordered_excerpt_parts. Does not apply between labels of a "
+            "figure. Set to 0 to disable the check."
+        ),
+    )
     max_total_chars_per_reference: int = Field(
         default=0,
         ge=0,
@@ -765,6 +819,17 @@ class ReferenceValidationConfig(BaseModel):
             "validation run."
         ),
     )
+    check_full_text_identity: bool = Field(
+        default=True,
+        description=(
+            "If True, a full-text file downloaded from a link must name the cited "
+            "work near its start (its DOI, or most of its title close together), "
+            "or it is declined as identity_mismatch. An index such as OpenAlex "
+            "sometimes points a work at another document. Turn this off only to "
+            "accept a real paper the check declined, for example a scan with poor "
+            "text, then re-fetch it with `cache reference --force`."
+        ),
+    )
     full_text_providers: list[str] = Field(
         default_factory=lambda: [
             "pmc", "bookshelf", "epmc_preprint", "unpaywall", "openalex"
@@ -818,6 +883,23 @@ class ReferenceValidationConfig(BaseModel):
             "of querying zotero_base_url over HTTP."
         ),
     )
+
+    @model_validator(mode="after")
+    def _gap_needs_order(self) -> "ReferenceValidationConfig":
+        """Reject a gap limit that would never run because order is not checked.
+
+        Examples:
+            >>> ReferenceValidationConfig(max_excerpt_gap=200).max_excerpt_gap
+            200
+            >>> ReferenceValidationConfig(max_excerpt_gap=200, ordered_excerpt_parts=False)
+            Traceback (most recent call last):
+            ...
+            pydantic_core._pydantic_core.ValidationError: 1 validation error for ReferenceValidationConfig
+              Value error, max_excerpt_gap requires ordered_excerpt_parts ...
+        """
+        if self.max_excerpt_gap > 0 and not self.ordered_excerpt_parts:
+            raise ValueError("max_excerpt_gap requires ordered_excerpt_parts")
+        return self
 
     def get_cache_dir(self) -> Path:
         """Create and return the cache directory.
@@ -998,8 +1080,9 @@ class JSONAPISourceConfig:
         """Apply the checks the YAML loader applies, so a config built in code meets them too.
 
         Raises:
-            ValueError: A ``fields`` entry is malformed, or ``content_type`` is
-                not one of :data:`JSON_API_CONTENT_TYPES`.
+            ValueError: ``prefix`` is not a usable reference prefix, a
+                ``fields`` entry is malformed, or ``content_type`` is not one
+                of :data:`JSON_API_CONTENT_TYPES`.
 
         Examples:
             >>> JSONAPISourceConfig(prefix="X", url_template="https://x/{id}",
@@ -1008,6 +1091,9 @@ class JSONAPISourceConfig:
             ...
             ValueError: JSON API source 'X': field 'title' must be a JSONPath string (only content takes a list or mapping)
         """
+        prefix_problem = reference_prefix_problem(self.prefix)
+        if prefix_problem:
+            raise ValueError(f"JSON API source {self.prefix!r}: {prefix_problem}")
         for field_name, spec in self.fields.items():
             problem = json_api_field_problem(field_name, spec)
             if problem:
@@ -1112,12 +1198,16 @@ class PageSourceConfig:
     id_patterns: list[str] = field(default_factory=list)  # Regex patterns for bare ID matching
 
     def __post_init__(self) -> None:
-        """Check the format and both templates.
+        """Check the prefix, the format and both templates.
 
         Raises:
-            ValueError: ``format`` is not one of :data:`PAGE_SOURCE_FORMATS`, or
-                a template is malformed or uses a placeholder other than ``{id}``.
+            ValueError: ``prefix`` is not a usable reference prefix, ``format``
+                is not one of :data:`PAGE_SOURCE_FORMATS`, or a template is
+                malformed or uses a placeholder other than ``{id}``.
         """
+        prefix_problem = reference_prefix_problem(self.prefix)
+        if prefix_problem:
+            raise ValueError(f"page source {self.prefix!r}: {prefix_problem}")
         if isinstance(self.format, str):
             self.format = self.format.lower()
         if self.format not in PAGE_SOURCE_FORMATS:
@@ -1317,6 +1407,12 @@ class ReferenceContent:
     # e.g. ["Journal Article", "Case Reports", "Clinical Trial"]. These classify the
     # source so downstream KBs can reason about evidence type. None when unknown.
     publication_types: Optional[list[str]] = None
+    # For a book or book chapter (PubMed's BookDocument/Book): who published it,
+    # where, and the series it belongs to. A NICE guideline has no authors or
+    # journal, so these are what show it is a book (#183).
+    publisher: Optional[str] = None
+    publisher_location: Optional[str] = None
+    collection: Optional[str] = None
     supplementary_files: Optional[list[SupplementaryFile]] = None
     metadata: dict = field(default_factory=dict)
     full_text_provider: Optional[str] = None

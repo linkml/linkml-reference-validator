@@ -15,9 +15,34 @@ import re
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from linkml_reference_validator.models import ReferenceContent, ReferenceValidationConfig
+from linkml_reference_validator.models import (
+    SPACE_SEPARATED_PREFIX_PATTERN,
+    ReferenceContent,
+    ReferenceValidationConfig,
+)
 
 logger = logging.getLogger(__name__)
+
+_SPACE_SEPARATED_PREFIX = re.compile(SPACE_SEPARATED_PREFIX_PATTERN)
+
+
+def has_prefix(reference_id: str, prefix: str) -> bool:
+    """Whether ``reference_id`` is written with ``prefix``, ignoring case.
+
+    Follows the separators ``ReferenceFetcher`` splits on: a colon, or also
+    whitespace for a prefix of letters and underscores only. A source must not
+    claim an id that is never split, or the whole id is fetched as the identifier.
+
+    Examples:
+        >>> has_prefix("pmid:123", "PMID"), has_prefix("PMID 123", "PMID")
+        (True, True)
+        >>> has_prefix("FDA_510K:K223182", "FDA_510K")
+        True
+        >>> has_prefix("FDA_510K K223182", "FDA_510K")
+        False
+    """
+    separator = r"[:\s]" if _SPACE_SEPARATED_PREFIX.fullmatch(prefix) else ":"
+    return bool(re.match(rf"^{re.escape(prefix)}{separator}", reference_id, re.IGNORECASE))
 
 
 class ReferenceSource(ABC):
@@ -72,9 +97,7 @@ class ReferenceSource(ABC):
             >>> PMIDSource.can_handle("DOI:10.1234/test")
             False
         """
-        prefix = cls.prefix()
-        pattern = rf"^{re.escape(prefix)}[:\s]"
-        return bool(re.match(pattern, reference_id, re.IGNORECASE))
+        return has_prefix(reference_id, cls.prefix())
 
     @abstractmethod
     def fetch(

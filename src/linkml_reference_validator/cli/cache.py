@@ -402,11 +402,14 @@ def enrich_command(
             typer.echo(f"{ref_item.reference_id}\tfound\t{source}")
             continue
 
-        if fetcher.apply_full_text_location(
+        was_applied, declined = fetcher.try_full_text_location(
             ref_item, location, provider, private=True
-        ):
+        )
+        if was_applied:
             applied += 1
             typer.echo(f"{ref_item.reference_id}\tapplied\t{source}")
+        elif declined:
+            typer.echo(f"{ref_item.reference_id}\tdeclined\t{declined}")
         else:
             typer.echo(f"{ref_item.reference_id}\tunusable\t{source}")
 

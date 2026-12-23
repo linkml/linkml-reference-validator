@@ -31,6 +31,7 @@ from jsonpath_ng.exceptions import JsonPathParserError
 from linkml_reference_validator.etl.sources.base import (
     ReferenceSource,
     ReferenceSourceRegistry,
+    has_prefix,
 )
 from linkml_reference_validator.etl.sources.utils import (
     extract_extra_fields,
@@ -137,9 +138,7 @@ class JSONAPISource(ReferenceSource):
             False
         """
         # Check prefix match
-        prefix = self._prefix
-        pattern = rf"^{re.escape(prefix)}[:\s]"
-        if re.match(pattern, reference_id, re.IGNORECASE):
+        if has_prefix(reference_id, self._prefix):
             return True
 
         # Check bare ID patterns

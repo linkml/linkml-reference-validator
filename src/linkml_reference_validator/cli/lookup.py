@@ -75,6 +75,9 @@ def _reference_to_dict(reference: ReferenceContent) -> dict:
         "doi": reference.doi,
         "keywords": reference.keywords,
         "publication_types": reference.publication_types,
+        "publisher": reference.publisher,
+        "publisher_location": reference.publisher_location,
+        "collection": reference.collection,
         "content_type": reference.content_type,
         "content": reference.content,
     }
@@ -177,6 +180,11 @@ def _format_as_text(reference: ReferenceContent) -> str:
         lines.append(f"Keywords: {', '.join(reference.keywords)}")
     if reference.publication_types:
         lines.append(f"Publication types: {', '.join(reference.publication_types)}")
+    if reference.publisher:
+        place = f", {reference.publisher_location}" if reference.publisher_location else ""
+        lines.append(f"Publisher: {reference.publisher}{place}")
+    if reference.collection:
+        lines.append(f"Collection: {reference.collection}")
     lines.append(f"Content type: {reference.content_type}")
     if reference.supplementary_files:
         lines.append("")

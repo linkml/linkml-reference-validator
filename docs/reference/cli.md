@@ -655,6 +655,13 @@ validation:
   # 0 disables the check; empty excerpts are rejected regardless.
   min_excerpt_length: 0
 
+  # Parts of a quote joined with '...' must occur in the order written
+  ordered_excerpt_parts: true
+
+  # Most non-whitespace characters '...' may leave out between two
+  # neighbouring parts (0 means no limit)
+  max_excerpt_gap: 0
+
 repair:
   # Confidence thresholds
   auto_fix_threshold: 0.95

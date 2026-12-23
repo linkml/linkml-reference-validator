@@ -2,6 +2,8 @@
 
 import logging
 import re
+from bisect import bisect_right
+from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -42,6 +44,14 @@ EMPTY_SUPPORTING_TEXT_MESSAGE = (
 NO_QUOTED_TEXT_MESSAGE = (
     "Supporting text is empty once editorial brackets and '...' separators are "
     "removed: it quotes nothing from the reference"
+)
+
+
+#: Punctuation is dropped before matching, so such a part is compared with
+#: nothing and would otherwise pass against any reference (#182).
+WORDLESS_PART_MESSAGE = (
+    "Supporting text has a part that is only punctuation: '{part}'. Punctuation "
+    "is ignored when matching, so this part cannot be checked against the reference"
 )
 
 
@@ -91,6 +101,7 @@ def is_blank_text(value: object) -> bool:
 #: Digits a citation marker welded onto a word can carry: decimal digits and
 #: the superscript digits that text printing the marker itself uses (``ears¹``).
 _CITATION_DIGITS = r"\d¹²³⁴⁵⁶⁷⁸⁹⁰"
+_CITATION_PATTERN = re.compile(rf"[{_CITATION_DIGITS}][{_CITATION_DIGITS},]*")
 
 #: Characters typesetters print for a minus sign: "-", the Unicode hyphens
 #: U+2010 and U+2011, the figure dash U+2012, the en dash, "−" (U+2212) and the
@@ -533,6 +544,22 @@ class SupportingTextValidator:
             for part in self._split_query(supporting_text)
         )
 
+    @classmethod
+    def _wordless_part(cls, parts: list[str]) -> Optional[str]:
+        """The first part that normalizes to nothing, if any.
+
+        Examples:
+            >>> SupportingTextValidator._wordless_part(["Drug X", "(+)"])
+            '(+)'
+            >>> SupportingTextValidator._wordless_part(["Drug X", "±"]) is None
+            True
+        """
+        for part in parts:
+            # A letter or digit always survives, so most parts need no normalizing.
+            if not any(char.isalnum() for char in part) and not cls.normalize_text(part):
+                return part
+        return None
+
     def check_excerpt_content(self, supporting_text: str) -> Optional[str]:
         """Report why an excerpt is too insubstantial to be evidence, if it is.
 
@@ -554,6 +581,8 @@ class SupportingTextValidator:
             >>> "empty" in validator.check_excerpt_content("   ")
             True
             >>> "empty" in validator.check_excerpt_content("[editorial note]")
+            True
+            >>> "only punctuation" in validator.check_excerpt_content("Protein X ... (+)")
             True
             >>> strict = ReferenceValidationConfig(min_excerpt_length=20)
             >>> validator = SupportingTextValidator(strict)
@@ -577,6 +606,10 @@ class SupportingTextValidator:
         # the defect this check exists for, not a threshold judgement.
         if length == 0:
             return NO_QUOTED_TEXT_MESSAGE
+
+        wordless = self._wordless_part(self._split_query(supporting_text))
+        if wordless is not None:
+            return WORDLESS_PART_MESSAGE.format(part=wordless)
 
         if self.config.min_excerpt_length > 0 and length < self.config.min_excerpt_length:
             return (
@@ -751,7 +784,8 @@ class SupportingTextValidator:
     ) -> SupportingTextMatch:
         """Deterministic substring matching after normalization.
 
-        Each query part must appear as a substring of one searchable text (order independent).
+        Each query part must appear as a substring of the text, in the order
+        given (see :meth:`misplaced_parts_problem`).
         With ``searchable`` (see :meth:`searchable_texts`), each part must appear
         within one of those texts instead, and the fuzzy suggestion is the best
         drawn from any one of them.
@@ -792,12 +826,18 @@ class SupportingTextValidator:
                 error_message=NO_QUOTED_TEXT_MESSAGE,
             )
 
+        wordless = self._wordless_part(query_parts)
+        if wordless is not None:
+            return SupportingTextMatch(
+                found=False,
+                error_message=WORDLESS_PART_MESSAGE.format(part=wordless),
+            )
+
         texts = searchable if searchable is not None else [content]
         normalized_texts = [self._normalize_reference_text(text) for text in texts]
-        matched_parts = []
+        normalized_parts = [self.normalize_text(part) for part in query_parts]
 
-        for part in query_parts:
-            normalized_part = self.normalize_text(part)
+        for part, normalized_part in zip(query_parts, normalized_parts):
 
             if not any(self.contains_words(normalized_part, text) for text in normalized_texts):
                 # Generate fuzzy suggestion for the failed part, from one text
@@ -832,12 +872,16 @@ class SupportingTextValidator:
                     best_match=best_match,
                 )
 
-            matched_parts.append(part)
+        # No suggestion here: the words are right, and reordering them is the
+        # curator's call, since it can change what the quote says.
+        problem = self.misplaced_parts_problem(normalized_parts, normalized_texts)
+        if problem:
+            return SupportingTextMatch(found=False, error_message=problem)
 
         return SupportingTextMatch(
             found=True,
             similarity_score=1.0,
-            matched_text=" ... ".join(matched_parts),
+            matched_text=" ... ".join(query_parts),
         )
 
     @staticmethod
@@ -859,9 +903,8 @@ class SupportingTextValidator:
         that sentence must not fail on its last word. A part ending in a digit gets
         no allowance, so ``10`` never matches ``105``.
 
-        An empty part (one that was all punctuation) is found, as with a
-        plain substring test; a quote with no quoted text at all is
-        rejected before matching.
+        An empty part (one that was all punctuation) is never found: there is
+        nothing to compare, so it must not count as a match (#182).
 
         Args:
             part: Normalized query part
@@ -888,16 +931,130 @@ class SupportingTextValidator:
             >>> SupportingTextValidator.contains_words("small ears", "small ears¹ ³ both")
             True
             >>> SupportingTextValidator.contains_words("", "anything")
+            False
+        """
+        return next(SupportingTextValidator.word_spans(part, text), None) is not None
+
+    @staticmethod
+    def word_spans(part: str, text: str) -> Iterator[tuple[int, int]]:
+        """Every place normalized ``part`` occurs in normalized ``text`` as whole words.
+
+        The rules are those of :meth:`contains_words`. A trailing citation
+        number is inside the span, since it belongs to the part's last word.
+
+        Args:
+            part: Normalized query part
+            text: Normalized text to search
+
+        Yields:
+            Start and end offsets in ``text``, in order
+
+        Examples:
+            >>> list(SupportingTextValidator.word_spans("pten", "pten binds pten12 not ptenp1"))
+            [(0, 4), (11, 17)]
+            >>> list(SupportingTextValidator.word_spans("", "anything"))
+            []
+        """
+        start = text.find(part) if part else -1
+        while start != -1:
+            end = start + len(part)
+            if part[-1].isalpha():
+                citation = _CITATION_PATTERN.match(text, end)
+                end = citation.end() if citation else end
+            if text[start - 1 : start] in ("", " ") and text[end : end + 1] in ("", " "):
+                yield start, end
+            start = text.find(part, start + 1)
+
+    def misplaced_parts_problem(
+        self, normalized_parts: list[str], normalized_texts: list[str]
+    ) -> Optional[str]:
+        """Why parts that each occur in the reference are still not one quote, if so.
+
+        ``...`` stands for text left out, so the parts must follow one another
+        in the order written without overlapping, and with ``max_excerpt_gap``
+        set, close enough together. Any choice of occurrences will do. With
+        several texts (the labels of a figure) nothing is checked: their order
+        in the file says nothing about the figure.
+
+        Args:
+            normalized_parts: Normalized quote parts, each known to occur
+            normalized_texts: Normalized searchable texts
+
+        Returns:
+            An error message, or None if the parts are well placed
+
+        Examples:
+            >>> validator = SupportingTextValidator(ReferenceValidationConfig())
+            >>> validator.misplaced_parts_problem(["a", "c"], ["a then b then c"]) is None
+            True
+            >>> "order" in validator.misplaced_parts_problem(["c", "a"], ["a then b then c"])
+            True
+            >>> validator.misplaced_parts_problem(["c", "a"], ["a", "c"]) is None
+            True
+            >>> near = SupportingTextValidator(ReferenceValidationConfig(max_excerpt_gap=5))
+            >>> "max_excerpt_gap" in near.misplaced_parts_problem(["a", "c"], ["a then b then c"])
             True
         """
-        if not part:
-            return True
-        if f" {part} " in f" {text} ":
-            return True
-        if not part[-1].isalpha():
-            return False
-        citation = rf"(?:^| ){re.escape(part)}[{_CITATION_DIGITS}][{_CITATION_DIGITS},]*(?: |$)"
-        return re.search(citation, text) is not None
+        if (
+            not self.config.ordered_excerpt_parts
+            or len(normalized_parts) < 2
+            or len(normalized_texts) != 1
+        ):
+            return None
+        text = normalized_texts[0]
+        if not self._parts_in_sequence(normalized_parts, text):
+            return (
+                "Text parts all occur in the reference, but not one after another "
+                "in the order written. '...' stands for text left out, so parts "
+                "must follow the reference's order without overlapping "
+                "(ordered_excerpt_parts)"
+            )
+        max_gap = self.config.max_excerpt_gap
+        if max_gap > 0 and not self._parts_in_sequence(normalized_parts, text, max_gap):
+            return (
+                "Text parts occur in the order written, but too far apart: at most "
+                f"{max_gap} non-whitespace characters may be left out between two "
+                "neighbouring parts (max_excerpt_gap)"
+            )
+        return None
+
+    @classmethod
+    def _parts_in_sequence(
+        cls, parts: list[str], text: str, max_gap: Optional[int] = None
+    ) -> bool:
+        """Whether ``parts`` occur one after another in ``text``.
+
+        Every reachable occurrence of a part is kept, not just the first: with
+        a gap limit, a later one may be the only one near enough to the next.
+
+        Examples:
+            >>> in_sequence = SupportingTextValidator._parts_in_sequence
+            >>> in_sequence(["a", "b"], "a x x x a b", max_gap=0)
+            True
+            >>> in_sequence(["a", "b"], "a x x x b", max_gap=2)
+            False
+            >>> in_sequence(["a", "a"], "a")
+            False
+        """
+        ends = [end for _, end in cls.word_spans(parts[0], text)]
+        for part in parts[1:]:
+            reachable = []
+            for start, end in cls.word_spans(part, text):
+                # The nearest preceding end leaves the smallest gap.
+                index = bisect_right(ends, start) - 1
+                if index < 0:
+                    continue
+                if max_gap is not None:
+                    distance = start - ends[index]
+                    # Normalized text has no double spaces, so at least every
+                    # other character counts; far apart needs no counting.
+                    if distance > 2 * max_gap + 1:
+                        continue
+                    if distance - text.count(" ", ends[index], start) > max_gap:
+                        continue
+                reachable.append(end)
+            ends = reachable
+        return bool(ends)
 
     def generate_suggested_fix(
         self,

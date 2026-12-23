@@ -41,6 +41,7 @@ from linkml_reference_validator.models import (
     SupplementaryFile,
 )
 from linkml_reference_validator.etl.sources import ReferenceSourceRegistry
+from linkml_reference_validator.etl.sources.base import ReferenceSource
 from linkml_reference_validator.etl.sources.clinicaltrials import NCT_ID_PATTERN
 from linkml_reference_validator.etl.sources.file import FileSource
 from linkml_reference_validator.etl.sources.wikipedia import WikipediaSource, canonical_title
@@ -754,6 +755,9 @@ class ReferenceFetcher:
         _, identifier = self._parse_reference_id(normalized_reference_id)
         source = source_class()
         content = source.fetch(identifier, self.config)
+        alias = self._source_prefix_cache_alias(normalized_reference_id, source_class)
+        if content is not None and content.reference_id == alias:
+            content = replace(content, reference_id=normalized_reference_id)
 
         # Source-produced full HTML (currently PMC's body-selecting path) is
         # already extracted by that source. Certify only this fresh fetch, never
@@ -1708,13 +1712,29 @@ class ReferenceFetcher:
         """
         return self._cache_path(reference_id, self.config.get_cache_dir())
 
+    def _source_prefix_cache_alias(
+        self, reference_id: str, source: type[ReferenceSource]
+    ) -> Optional[str]:
+        """Return the old ID when a registered source used its configured casing."""
+        prefix, separator, identifier = reference_id.partition(":")
+        get_prefix = getattr(source, "prefix", None)
+        source_prefix = get_prefix() if callable(get_prefix) else None
+        if (
+            separator
+            and isinstance(source_prefix, str)
+            and source_prefix != prefix
+            and self._normalize_prefix(source_prefix) == prefix
+        ):
+            return f"{source_prefix}:{identifier}"
+        return None
+
     def find_cache_file(self, reference_id: str) -> Path:
         """Return the public cache file to read for a reference.
 
-        That is :meth:`get_cache_path` unless only a ``url:`` entry written
-        before #114 exists, keyed by the full URL, fragment included; then that
-        file. Writes always go to :meth:`get_cache_path`, so a legacy entry is
-        read until the reference is next fetched and never updated in place.
+        Prefer :meth:`get_cache_path`. Older entries may include a URL fragment
+        (#114) or retain the configured source prefix's original casing (#199).
+        A legacy entry is read until the reference is next fetched, not updated
+        in place.
 
         Args:
             reference_id: Normalized reference identifier
@@ -1729,10 +1749,23 @@ class ReferenceFetcher:
             'url_https___example.com_r.pdf.md'
         """
         path = self.get_cache_path(reference_id)
-        if path.exists() or cache_key(reference_id) == reference_id:
+        if path.exists():
             return path
-        legacy = path.parent / legacy_cache_filename(reference_id)
-        return legacy if legacy.exists() else path
+        if cache_key(reference_id) != reference_id:
+            legacy = path.parent / legacy_cache_filename(reference_id)
+            if legacy.exists():
+                return legacy
+
+        source = ReferenceSourceRegistry.get_source(reference_id)
+        if source is not None:
+            alias = self._source_prefix_cache_alias(reference_id, source)
+            if alias is not None:
+                legacy = self.get_cache_path(alias)
+                # Two distinct identifiers can sanitize to the same filename.
+                # Require a matching header before trusting the alternate path.
+                if _read_stored_reference_id(legacy) == alias:
+                    return legacy
+        return path
 
     def _cache_path(self, reference_id: str, cache_dir: Path) -> Path:
         """Return a cache path, canonicalizing ClinicalTrials IDs in either cache.
@@ -2219,6 +2252,12 @@ class ReferenceFetcher:
             )
             return None
         reference = self._load_markdown_format(content_text, reference_id)
+        if reference is not None and reference.reference_id != reference_id:
+            source = ReferenceSourceRegistry.get_source(reference_id)
+            if source is not None and reference.reference_id == self._source_prefix_cache_alias(
+                reference_id, source
+            ):
+                reference = replace(reference, reference_id=reference_id)
         if reference is not None and not _same_reference_id(
             self._canonical_cache_id(reference.reference_id),
             self._canonical_cache_id(reference_id),

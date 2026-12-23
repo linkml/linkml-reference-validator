@@ -356,6 +356,15 @@ def markdown_body_lines(reference: ReferenceContent) -> list[str]:
         ...     reference_id="DOI:10.1097/01.bor.0000129718.13939.81<", title="T",
         ...     doi="10.1097/01.bor.0000129718.13939.81<"))[1]
         '**DOI:** [10.1097/01.bor.0000129718.13939.81<](https://doi.org/10.1097/01.bor.0000129718.13939.81%3C)'
+
+        So is a SICI DOI, where a raw ``#`` would cut the link short:
+
+        >>> sici = "10.1002/(SICI)1097-4636(199706)35:4<461::AID-JBM6>3.0.CO;2-#"
+        >>> line = markdown_body_lines(ReferenceContent(reference_id=f"DOI:{sici}", title="T", doi=sici))[1]
+        >>> line.startswith(f"**DOI:** [{sici}](https://doi.org/10.1002/%28SICI%29")
+        True
+        >>> line.endswith("%3C461%3A%3AAID-JBM6%3E3.0.CO%3B2-%23)")
+        True
     """
     lines: list[str] = []
     if reference.title:

@@ -45,7 +45,7 @@ from linkml_reference_validator.etl.sources.clinicaltrials import NCT_ID_PATTERN
 from linkml_reference_validator.etl.sources.file import FileSource
 from linkml_reference_validator.etl.sources.wikipedia import WikipediaSource, canonical_title
 from linkml_reference_validator.etl.acquire import ContentAcquirer, resolve_format, sniff_format
-from linkml_reference_validator.etl.identifiers import build_identifiers
+from linkml_reference_validator.etl.identifiers import build_identifiers, doi_url_path
 from linkml_reference_validator.etl.identity import IDENTITY_MISMATCH, identity_problem
 from linkml_reference_validator.etl.fulltext.base import PUBLISHER_FREE_ACCESS
 from linkml_reference_validator.etl.extract import Extractor, ExtractorRegistry  # noqa: F401  (registers extractors)
@@ -349,6 +349,22 @@ def markdown_body_lines(reference: ReferenceContent) -> list[str]:
         ...     ReferenceContent(reference_id="X:1", title="A\\nB", content="Text.")
         ... )
         ['# A B', '', '## Content', '', 'Text.']
+
+        The DOI link is percent-encoded; the link text keeps the DOI as registered:
+
+        >>> markdown_body_lines(ReferenceContent(
+        ...     reference_id="DOI:10.1097/01.bor.0000129718.13939.81<", title="T",
+        ...     doi="10.1097/01.bor.0000129718.13939.81<"))[1]
+        '**DOI:** [10.1097/01.bor.0000129718.13939.81<](https://doi.org/10.1097/01.bor.0000129718.13939.81%3C)'
+
+        So is a SICI DOI, where a raw ``#`` would cut the link short:
+
+        >>> sici = "10.1002/(SICI)1097-4636(199706)35:4<461::AID-JBM6>3.0.CO;2-#"
+        >>> line = markdown_body_lines(ReferenceContent(reference_id=f"DOI:{sici}", title="T", doi=sici))[1]
+        >>> line.startswith(f"**DOI:** [{sici}](https://doi.org/10.1002/%28SICI%29")
+        True
+        >>> line.endswith("%3C461%3A%3AAID-JBM6%3E3.0.CO%3B2-%23)")
+        True
     """
     lines: list[str] = []
     if reference.title:
@@ -361,7 +377,12 @@ def markdown_body_lines(reference: ReferenceContent) -> list[str]:
                 journal_info += f" ({reference.year})"
             lines.append(f"**Journal:** {journal_info}")
         if reference.doi:
-            lines.append(f"**DOI:** [{reference.doi}](https://doi.org/{reference.doi})")
+            # The link target is percent-encoded: a DOI such as
+            # 10.1097/01.bor.0000129718.13939.81< or a SICI DOI with '#' and
+            # '<...>' breaks a raw markdown link or resolves to nothing.
+            lines.append(
+                f"**DOI:** [{reference.doi}](https://doi.org/{doi_url_path(reference.doi)})"
+            )
         lines.append("")
     lines.append(CONTENT_MARKER)
     lines.append("")

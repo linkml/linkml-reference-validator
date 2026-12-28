@@ -56,6 +56,12 @@ classes:
         slot_uri: linkml:excerpt
 ```
 
+### A slot named `title`
+
+A slot named `title` that declares no `slot_uri` is checked too. If the title
+belongs to the record and not to the reference, give the slot another
+`slot_uri`, such as `schema:name`, and it is not checked.
+
 ## Example Data
 
 **data.yaml:**

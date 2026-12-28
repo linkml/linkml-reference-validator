@@ -150,7 +150,7 @@ how far apart neighbouring parts may be. See
 In addition to excerpt/quote validation, the validator can verify reference titles using **exact matching** (not substring). Titles are validated when:
 
 - A slot implements `dcterms:title` or has `slot_uri: dcterms:title`
-- A slot is named `title` (fallback)
+- A slot is named `title` and declares no `slot_uri` (fallback)
 
 **Example:**
 ```yaml
@@ -316,7 +316,7 @@ When LinkML validates data, it calls our plugin for fields marked with these URI
 The plugin discovers fields via:
 - `implements` attribute (e.g., `implements: [dcterms:title]`)
 - `slot_uri` attribute (e.g., `slot_uri: dcterms:title`)
-- Fallback slot names (`reference`, `supporting_text`, `title`)
+- Fallback slot names (`reference`, `reference_id`, `supporting_text`, and `title` when it declares no `slot_uri`)
 
 Besides the URIs above, a URI of your own counts as a reference or excerpt
 field when its local name *ends* in the word. One `Field`, `Slot` or `Value`

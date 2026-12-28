@@ -550,8 +550,10 @@ def is_title_slot(
 class FallbackSlotNames:
     """Fallback slot names when no URI-based detection matches.
 
-    These are used as a last resort when slots don't have explicit
-    `implements` or `slot_uri` annotations.
+    A slot with one of these names is used even when its `implements` or
+    `slot_uri` is not a recognised URI, so that its check is not dropped
+    silently. The exception is `title`: many records have a title of their own,
+    so a `title` slot that declares another `slot_uri` is left alone.
 
     Examples:
         >>> "reference" in FallbackSlotNames.REFERENCE

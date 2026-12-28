@@ -333,3 +333,59 @@ def test_a_title_beside_an_excerpt_and_only_skipped_references_is_not_checked(wi
     )
     assert report.results == []
     assert plugin.titles_checked == 0
+
+
+def _mapped(mapping):
+    """LIST_SCHEMA with one more line on its ``title`` slot."""
+    title = "      title:\n        range: string\n"
+    assert title in LIST_SCHEMA
+    return LIST_SCHEMA.replace(title, f"{title}        {mapping}\n")
+
+
+def test_a_title_slot_mapped_to_another_property_is_not_a_reference_title(
+    tmp_path, fixtures_dir
+):
+    """A record's own title is not compared with the titles of what it cites."""
+    _, _, plugin, validator = _setup(tmp_path, fixtures_dir, _mapped("slot_uri: ex:name"))
+    record = {"reference": ["PMID:TEST001", "PMID:TEST002"], "title": "A review of both"}
+    assert validator.validate(record).results == []
+    assert plugin.titles_checked == 0
+
+
+@pytest.mark.parametrize("mapping", ["slot_uri: dcterms:title", "implements: [linkml:title]"])
+def test_a_title_slot_not_mapped_elsewhere_is_still_checked(tmp_path, fixtures_dir, mapping):
+    """``implements`` alone does not turn the name fallback off."""
+    _, _, plugin, validator = _setup(tmp_path, fixtures_dir, _mapped(mapping))
+    report = validator.validate({"reference": ["PMID:TEST001"], "title": WRONG})
+    assert len(report.results) == 1
+    assert plugin.titles_checked == 1
+
+
+def test_reference_and_supporting_text_are_found_by_name_whatever_their_slot_uri(
+    tmp_path, fixtures_dir
+):
+    """Their quotes must not go unchecked because the schema maps the slots elsewhere."""
+    schema = """
+id: https://example.org/mapped
+name: mapped
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://example.org/
+default_prefix: ex
+classes:
+  Evidence:
+    tree_root: true
+    attributes:
+      reference:
+        range: string
+        slot_uri: ex:citation
+      supporting_text:
+        range: string
+        slot_uri: ex:quote
+"""
+    _, _, plugin, validator = _setup(tmp_path, fixtures_dir, schema)
+    report = validator.validate(
+        {"reference": "PMID:TEST001", "supporting_text": "words the paper does not hold"}
+    )
+    assert len(report.results) == 1
+    assert plugin.snippets_checked == 1

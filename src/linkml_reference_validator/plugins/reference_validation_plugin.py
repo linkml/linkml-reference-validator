@@ -905,7 +905,8 @@ if _LINKML_AVAILABLE:
             """Find slots that represent title fields.
 
             Supports dcterms:title via implements or slot_uri. Custom prefixes
-            are resolved using the schema's prefix map.
+            are resolved using the schema's prefix map. A slot named ``title``
+            that declares no slot_uri is also a title field.
 
             Args:
                 class_name: Class to search
@@ -932,11 +933,14 @@ if _LINKML_AVAILABLE:
                 if slot and is_title_slot(slot, converter):
                     fields.append(slot_name)
 
-            # Fallback: check for common title slot names
+            # Fallback: check for common title slot names. A slot_uri that is not
+            # a title URI says the title is the record's own, not a reference's.
             class_slots = list(self.schema_view.class_slots(class_name))
             for fallback_name in FallbackSlotNames.TITLE:
                 if fallback_name in class_slots and fallback_name not in fields:
-                    fields.append(fallback_name)
+                    slot = self.schema_view.induced_slot(fallback_name, class_name)
+                    if not slot.slot_uri:
+                        fields.append(fallback_name)
 
             return fields
 

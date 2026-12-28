@@ -74,6 +74,34 @@ linkml-reference-validator validate data \
   --target-class Statement
 ```
 
+### With `linkml-validate`
+
+The validator is also a plugin for `linkml-validate`, which checks the data against the schema and the quotes against their references in one run. Install `linkml` as well:
+
+```bash
+pip install linkml linkml-reference-validator
+```
+
+Turn on the plugin in a config file:
+
+**validate.yaml:**
+```yaml
+plugins:
+  JsonschemaValidationPlugin:
+    closed: true
+  linkml_reference_validator.plugins.ReferenceValidationPlugin:
+    cache_dir: references_cache
+```
+
+**Validate:**
+```bash
+linkml-validate \
+  --config validate.yaml \
+  --schema schema.yaml \
+  --target-class Statement \
+  data.yaml
+```
+
 ## Validate Against a DOI
 
 You can also validate text against DOIs using the Crossref API:

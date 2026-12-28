@@ -31,9 +31,10 @@ linkml-reference-validator validate text \
   PMID:12345678
 
 # Validate a data file using LinkML validation
-linkml-validate -s schema.yaml data.yaml \
-  --validate-plugins linkml_reference_validator.plugins.ReferenceValidationPlugin
+linkml-validate --config validate.yaml -s schema.yaml data.yaml
 ```
+
+The file `validate.yaml` turns on the plugin. See [Integration with `linkml-validate`](#integration-with-linkml-validate).
 
 ---
 
@@ -359,11 +360,23 @@ classes:
           - linkml:excerpt  # <-- This marks it as text to validate
 ```
 
-**3. Validate using linkml-validate:**
+**3. Turn on the plugin in a config file:**
+```yaml
+# validate.yaml
+plugins:
+  JsonschemaValidationPlugin:
+    closed: true
+  linkml_reference_validator.plugins.ReferenceValidationPlugin:
+    cache_dir: references_cache
+```
+
+`JsonschemaValidationPlugin` is the schema validation that `linkml-validate` runs by default. A config file with `plugins` replaces that default, so list both.
+
+**4. Validate using linkml-validate:**
 ```bash
 linkml-validate \
+  --config validate.yaml \
   --schema my_schema.yaml \
-  --validate-plugins linkml_reference_validator.plugins.ReferenceValidationPlugin \
   my_data.yaml
 ```
 
@@ -734,11 +747,11 @@ evidence:
   supporting_text: "TP53 functions as a tumor suppressor"
 ```
 
-**Validation:**
+**Validation**, with the `validate.yaml` from [Setup](#setup):
 ```bash
 linkml-validate \
+  --config validate.yaml \
   --schema gene.yaml \
-  --validate-plugins linkml_reference_validator.plugins.ReferenceValidationPlugin \
   tp53.yaml
 ```
 
